@@ -3,6 +3,7 @@
 namespace LuchTech\OpenBao\Laravel;
 
 use Illuminate\Contracts\Config\Repository as Config;
+use LuchTech\OpenBao\Exceptions\OpenBaoException;
 use RuntimeException;
 
 /**
@@ -30,7 +31,11 @@ final class ConfigResolver
         $secrets = [];
         foreach (array_unique($references) as $dotted => $reference) {
             [$mount, $path, $key] = self::parse($reference);
-            $secrets[$mount.'/'.$path] ??= $this->readCached($mount, $path, $ttl);
+            try {
+                $secrets[$mount.'/'.$path] ??= $this->readCached($mount, $path, $ttl);
+            } catch (OpenBaoException $e) {
+                throw new RuntimeException("Config '{$dotted}' points at {$reference}, which could not be read: {$e->getMessage()}", 0, $e);
+            }
 
             if (! array_key_exists($key, $secrets[$mount.'/'.$path])) {
                 throw new RuntimeException("Config '{$dotted}' points at {$reference}, but that secret has no key '{$key}'.");
@@ -75,13 +80,20 @@ final class ConfigResolver
     }
 
     /**
-     * Whether this process is writing the config cache: then references must stay as they are.
-     *
+     * Artisan commands that run with the references left as they are: the ones that write the config
+     * cache (it must keep references, not secrets), the ones that repair an app whose OpenBao is out
+     * of reach, the one Composer runs, and this package's own, which handle references themselves.
+     */
+    private const LEAVES_REFERENCES = ['config:cache', 'optimize', 'config:clear', 'optimize:clear', 'package:discover'];
+
+    /**
      * @param  list<string>  $argv
      */
-    public static function isCachingConfig(array $argv): bool
+    public static function leavesReferences(array $argv): bool
     {
-        return array_intersect($argv, ['config:cache', 'optimize']) !== [];
+        $command = array_values(array_filter(array_slice($argv, 1), fn (string $arg): bool => ! str_starts_with($arg, '-')))[0] ?? '';
+
+        return in_array($command, self::LEAVES_REFERENCES, true) || str_starts_with($command, 'bao:');
     }
 
     /**

@@ -86,8 +86,23 @@ it('explains a malformed reference', function (): void {
     ConfigResolver::parse('bao://secret-without-key');
 })->throws(RuntimeException::class, 'Use bao://<mount>/<path>#<key>');
 
-it('leaves references alone while the config is being cached', function (): void {
-    expect(ConfigResolver::isCachingConfig(['artisan', 'config:cache']))->toBeTrue()
-        ->and(ConfigResolver::isCachingConfig(['artisan', 'optimize']))->toBeTrue()
-        ->and(ConfigResolver::isCachingConfig(['artisan', 'queue:work']))->toBeFalse();
-});
+it('leaves references alone while caching config, repairing the app, or running its own commands', function (array $argv, bool $leaves): void {
+    expect(ConfigResolver::leavesReferences($argv))->toBe($leaves);
+})->with([
+    'config:cache' => [['artisan', 'config:cache'], true],
+    'optimize' => [['artisan', 'optimize'], true],
+    'config:clear' => [['artisan', 'config:clear'], true],
+    'optimize:clear' => [['artisan', '--env=production', 'optimize:clear'], true],
+    'composer\'s package:discover' => [['artisan', 'package:discover', '--ansi'], true],
+    'bao:check' => [['artisan', 'bao:check'], true],
+    'a worker' => [['artisan', 'queue:work'], false],
+    'a command merely named after one' => [['artisan', 'queue:work', '--name=optimize'], false],
+    'no command' => [['artisan'], false],
+]);
+
+it('names the config key whose reference cannot be read', function (): void {
+    Bao::fake();
+    config()->set('services.ses.secret', 'bao://secret/shop/missing#X');
+
+    (new ConfigResolver(app(OpenBaoManager::class)))->resolve(config());
+})->throws(RuntimeException::class, "Config 'services.ses.secret' points at bao://secret/shop/missing#X, which could not be read");

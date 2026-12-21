@@ -57,6 +57,34 @@ it('logs in with userpass, and again by itself after the token is revoked', func
     expect(Bao::kv()->get('ci/userpass')->get('n'))->toBe('1');
 });
 
+it('logs in with a JWT read from a file, and again by itself once the token expires', function (): void {
+    enableAuth('jwt', 'jwt');
+    $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    $public = openssl_pkey_get_details($key)['key'];
+    rootApi()->post('auth/jwt/config', ['jwt_validation_pubkeys' => [$public]])->throw();
+    rootApi()->post('auth/jwt/role/ci-jwt', [
+        'role_type' => 'jwt', 'bound_audiences' => ['ci'], 'user_claim' => 'sub',
+        'token_policies' => ['ci-app'], 'token_ttl' => '3s', 'token_max_ttl' => '3s',
+    ])->throw();
+
+    $b64 = fn (string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+    $unsigned = $b64(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])).'.'.$b64(json_encode(['sub' => 'ci', 'aud' => 'ci', 'iat' => time(), 'exp' => time() + 600]));
+    openssl_sign($unsigned, $signature, $key, OPENSSL_ALGO_SHA256);
+    $path = tempnam(sys_get_temp_dir(), 'jwt');
+    file_put_contents($path, $unsigned.'.'.$b64($signature)."\n");
+
+    config()->set('openbao.connections.default', [
+        'address' => getenv('OPENBAO_ADDR'),
+        'auth' => ['driver' => 'jwt', 'role' => 'ci-jwt', 'jwt_path' => $path],
+    ]);
+
+    Bao::put('ci/jwt', ['n' => '1']);
+    sleep(4);
+
+    expect(Bao::get('ci/jwt')->get('n'))->toBe('1')
+        ->and(Bao::token()->lookup()->policies)->toContain('ci-app');
+});
+
 it('says clearly when the credentials are wrong', function (): void {
     enableAuth('userpass', 'userpass');
     config()->set('openbao.connections.default', [

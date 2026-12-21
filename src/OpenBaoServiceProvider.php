@@ -53,7 +53,7 @@ class OpenBaoServiceProvider extends PackageServiceProvider
         $config = $this->app->make(Config::class);
 
         $settings = $config->get('openbao.resolve_config');
-        if (is_array($settings) && ($settings['enabled'] ?? false) === true && ! $this->cachingConfig()) {
+        if (is_array($settings) && ($settings['enabled'] ?? false) === true && ! $this->leavesReferences()) {
             (new ConfigResolver($this->app->make(OpenBaoManager::class)))->resolve($config, is_int($settings['ttl'] ?? null) ? $settings['ttl'] : 300);
         }
 
@@ -104,10 +104,10 @@ class OpenBaoServiceProvider extends PackageServiceProvider
         });
     }
 
-    private function cachingConfig(): bool
+    private function leavesReferences(): bool
     {
         $argv = $_SERVER['argv'] ?? [];
 
-        return $this->app->runningInConsole() && is_array($argv) && ConfigResolver::isCachingConfig(array_values(array_filter($argv, is_string(...))));
+        return $this->app->runningInConsole() && is_array($argv) && ConfigResolver::leavesReferences(array_values(array_filter($argv, is_string(...))));
     }
 }

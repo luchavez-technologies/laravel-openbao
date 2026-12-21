@@ -33,7 +33,7 @@ class EnvPushCommand extends Command
     {
         $file = $this->envFile();
         $values = $file->values();
-        $keys = $this->keys($values);
+        $keys = $this->keys($values, $file);
         if ($keys === null) {
             return self::FAILURE;
         }
@@ -72,6 +72,16 @@ class EnvPushCommand extends Command
 
         if (! $this->option('keep')) {
             $file->save();
+
+            // Read the file back the way Laravel will, and make sure no value survived.
+            $saved = (new EnvFile($file->path))->values();
+            foreach ($rows as [$key, $reference]) {
+                if (($saved[$key] ?? null) !== $reference) {
+                    $this->components->error("{$key} in {$file->path} still doesn't read as {$reference}. The values are safe in OpenBao; check the file by hand.");
+
+                    return self::FAILURE;
+                }
+            }
         }
 
         table(['Variable', 'Now in OpenBao at'], $rows);
@@ -86,7 +96,7 @@ class EnvPushCommand extends Command
      * @param  array<string, string>  $values
      * @return list<string>|null
      */
-    private function keys(array $values): ?array
+    private function keys(array $values, EnvFile $file): ?array
     {
         $keys = $this->stringsInput($this->argument('keys'));
 
@@ -107,6 +117,7 @@ class EnvPushCommand extends Command
         foreach ($keys as $key) {
             $problem = match (true) {
                 ! array_key_exists($key, $values) => "{$key} is not in the environment file.",
+                $file->occurrences($key) > 1 => "{$key} is set {$file->occurrences($key)} times in the environment file; Laravel uses the last one. Remove the others first.",
                 $this->staysInEnv($key) => "{$key} has to stay in .env: the app needs it to reach OpenBao or to decrypt its cache.",
                 str_starts_with($values[$key], 'bao://') => "{$key} already points at OpenBao.",
                 default => null,

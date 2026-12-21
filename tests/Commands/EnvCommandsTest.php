@@ -72,3 +72,16 @@ it('will not write plain secrets to disk without asking', function (): void {
 
     expect(file_get_contents($env))->toContain('STRIPE_SECRET="bao://');
 });
+
+it('refuses a variable set twice, which would leave the real value behind', function (): void {
+    $bao = Bao::fake();
+    config()->set('openbao.resolve_config.enabled', true);
+    $env = commandEnvFile("MAIL_PASSWORD=null\nAPP_NAME=Shop\nMAIL_PASSWORD='real-password'\n");
+
+    $this->artisan('bao:env:push', ['keys' => ['MAIL_PASSWORD'], '--file' => $env, '--path' => 'shop'])
+        ->expectsOutputToContain('MAIL_PASSWORD is set 2 times')
+        ->assertFailed();
+
+    expect(file_get_contents($env))->toBe("MAIL_PASSWORD=null\nAPP_NAME=Shop\nMAIL_PASSWORD='real-password'\n");
+    $bao->assertNothingWritten();
+});

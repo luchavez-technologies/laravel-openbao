@@ -12,12 +12,12 @@ OPENBAO_RESOLVE_CONFIG=true
 STRIPE_SECRET="bao://secret/my-shop/production#STRIPE_SECRET"
 ```
 
-`config('services.stripe.secret')` returns the real key; nothing else in your app changes.
+Anything that reads them through config gets the real values. Nothing else in your app changes. Code that calls `env()` directly, outside a config file, sees the reference instead.
 
 ## Moving existing values
 
 ```bash
-php artisan bao:env:push STRIPE_SECRET MAILGUN_SECRET
+php artisan bao:env:push STRIPE_SECRET MAIL_PASSWORD
 ```
 
 This writes the values to OpenBao (at `<app-name>/<environment>` unless you pass `--path`), checks they were stored, and replaces them in `.env` with references. `--keep` copies without touching `.env`. `bao:env:pull` does the reverse.

@@ -45,6 +45,14 @@ final class EnvFile
         return $this->lineOf($key) !== null;
     }
 
+    /**
+     * How many lines set this variable. Laravel uses the last one.
+     */
+    public function occurrences(string $key): int
+    {
+        return count(array_filter($this->lines, fn (string $line): bool => $this->defines($line, $key)));
+    }
+
     public function get(string $key): ?string
     {
         return $this->values()[$key] ?? null;
@@ -56,6 +64,10 @@ final class EnvFile
     public function set(string $key, string $value): void
     {
         $index = $this->lineOf($key) ?? throw new RuntimeException("{$key} is not in {$this->path}.");
+
+        if ($this->occurrences($key) > 1) {
+            throw new RuntimeException("{$key} is set {$this->occurrences($key)} times in {$this->path}; Laravel uses the last one. Remove the others first.");
+        }
 
         if (! $this->isSingleLine($index)) {
             throw new RuntimeException("{$key} spans several lines in {$this->path}; edit it by hand.");
@@ -81,12 +93,17 @@ final class EnvFile
     private function lineOf(string $key): ?int
     {
         foreach ($this->lines as $index => $line) {
-            if (preg_match('/^\s*(export\s+)?'.preg_quote($key, '/').'\s*=/', $line) === 1) {
+            if ($this->defines($line, $key)) {
                 return $index;
             }
         }
 
         return null;
+    }
+
+    private function defines(string $line, string $key): bool
+    {
+        return preg_match('/^\s*(export\s+)?'.preg_quote($key, '/').'\s*=/', $line) === 1;
     }
 
     private function isSingleLine(int $index): bool

@@ -22,3 +22,7 @@ it('keeps comments, blank lines, export and other keys exactly as they were', fu
 it('refuses to edit a value spread over several lines', function (): void {
     (new EnvFile(commandEnvFile("KEY=\"-----BEGIN\nabc\n-----END\"\n")))->set('KEY', 'x');
 })->throws(RuntimeException::class, 'spans several lines');
+
+it('refuses to edit a variable set more than once', function (): void {
+    (new EnvFile(commandEnvFile("K=a\nK=b\n")))->set('K', 'x');
+})->throws(RuntimeException::class, 'K is set 2 times');

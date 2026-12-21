@@ -89,12 +89,12 @@ A dev server keeps everything in memory and starts unsealed with a key-value sto
 
 ## Everyday examples
 
-### Your Stripe and Mailgun keys, out of `.env`
+### Your Stripe key and mail password, out of `.env`
 
 Move them with one command:
 
 ```bash
-php artisan bao:env:push STRIPE_SECRET MAILGUN_SECRET
+php artisan bao:env:push STRIPE_SECRET MAIL_PASSWORD
 ```
 
 Your `.env` now holds references instead of keys:
@@ -102,10 +102,10 @@ Your `.env` now holds references instead of keys:
 ```dotenv
 OPENBAO_RESOLVE_CONFIG=true
 STRIPE_SECRET="bao://secret/my-shop/production#STRIPE_SECRET"
-MAILGUN_SECRET="bao://secret/my-shop/production#MAILGUN_SECRET"
+MAIL_PASSWORD="bao://secret/my-shop/production#MAIL_PASSWORD"
 ```
 
-`config('services.stripe.secret')` still returns the real key; nothing else in your app changes. References are resolved when the app boots, each secret is read once and then cached (encrypted) for five minutes. `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
+Anything that reads them through config still gets the real values: `config('cashier.secret')`, `config('mail.mailers.smtp.password')`. Nothing else in your app changes. Code that calls `env()` directly, outside a config file, sees the reference instead. References are resolved when the app boots, each secret is read once and then cached (encrypted) for five minutes. `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
 
 ### Your customers' API tokens, out of your database
 

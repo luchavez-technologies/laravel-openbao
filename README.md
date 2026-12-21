@@ -3,16 +3,16 @@
 </p>
 
 <p align="center">
-  <a href="https://packagist.org/packages/luchtech/laravel-openbao"><img src="https://img.shields.io/packagist/v/luchtech/laravel-openbao.svg?style=flat-square&label=version" alt="Latest version"></a>
+  <a href="https://packagist.org/packages/luchtech/laravel-openbao"><img src="https://img.shields.io/packagist/v/luchtech/laravel-openbao.svg?style=flat-square&label=version&include_prereleases" alt="Latest version"></a>
   <a href="https://packagist.org/packages/luchtech/laravel-openbao"><img src="https://img.shields.io/packagist/dt/luchtech/laravel-openbao.svg?style=flat-square" alt="Total downloads"></a>
   <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/run-tests.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/run-tests.yml?branch=main&label=tests&style=flat-square" alt="Tests"></a>
   <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/integration.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/integration.yml?branch=main&label=real%20OpenBao%20%2B%20Postgres&style=flat-square" alt="Tested against a real OpenBao and Postgres"></a>
   <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/phpstan.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/phpstan.yml?branch=main&label=PHPStan%20max&style=flat-square" alt="PHPStan at max level"></a>
   <br>
-  <img src="https://img.shields.io/packagist/dependency-v/luchtech/laravel-openbao/php?style=flat-square" alt="PHP version">
+  <img src="https://img.shields.io/badge/PHP-8.3%20%7C%208.4%20%7C%208.5-777bb4?style=flat-square" alt="PHP 8.3, 8.4 and 8.5">
   <img src="https://img.shields.io/badge/Laravel-12%20%7C%2013-blue?style=flat-square" alt="Laravel 12 and 13">
   <img src="https://img.shields.io/badge/OpenBao-2.6%20%7C%202.7-teal?style=flat-square" alt="OpenBao 2.6 and 2.7">
-  <a href="LICENSE.md"><img src="https://img.shields.io/packagist/l/luchtech/laravel-openbao.svg?style=flat-square" alt="MIT licence"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/luchavez-technologies/laravel-openbao?style=flat-square" alt="MIT licence"></a>
 </p>
 
 **A fluent Laravel client for [OpenBao](https://openbao.org).** Read secrets with a facade. Give your database a password that rotates itself without taking the app down. Encrypt customer data with a key your server never sees. Test all of it with `Bao::fake()`.
@@ -257,7 +257,10 @@ it('reconnects after a rotation', function () {
 
 ## Credits
 
+<a href="https://github.com/luchavez-technologies"><img src="https://raw.githubusercontent.com/luchavez-technologies/laravel-openbao/main/art/luchtech.png" alt="LuchTech" width="64" align="left"></a>
+
 Made by [LuchTech Web Development Services](https://github.com/luchavez-technologies), the team behind [LaraKube Cloud](https://cloud.larakube.app).
+<br clear="left">
 
 OpenBao is a trademark of its respective owners; this package is not affiliated with or endorsed by the OpenBao project.
 

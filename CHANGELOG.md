@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-openbao` will be documented in this file.
 
+## v0.2.0 - 2026-12-21
+
+**Added**
+
+- `Bao::request($method, $path, $body)` calls any endpoint the client has no method for yet: mounts, policies, auth roles and the like. Same login, retry and exceptions as every other call. [Docs](https://docs.luchtech.dev/laravel-openbao/raw-requests)
+- `Bao::fake()->respondTo()` and `assertRequested()` for code that uses `request()`.
+- `'fallback' => true` on a database connection's `openbao` settings: when OpenBao is unreachable, sealed or failing, the app connects with its configured password and logs a warning. A refusal or an unknown role still throws. [Docs](https://docs.luchtech.dev/laravel-openbao/database)
+
+**Docs**
+
+- [Compared with others](https://docs.luchtech.dev/laravel-openbao/comparison): AWS Secrets Manager and Parameter Store, Google Cloud Secret Manager, Azure Key Vault, HashiCorp Vault, Infisical, Doppler and Laravel's `env:encrypt`.
+
 ## v0.1.1 - 2026-12-21
 
 **Fixed**

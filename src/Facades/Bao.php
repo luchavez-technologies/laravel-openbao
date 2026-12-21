@@ -9,6 +9,8 @@ use LuchTech\OpenBao\Testing\FakeOpenBao;
 /**
  * @method static \LuchTech\OpenBao\OpenBao connection(?string $name = null)
  * @method static \LuchTech\OpenBao\Resources\KeyValue kv(string $mount = 'secret')
+ * @method static \LuchTech\OpenBao\Resources\Database database(string $mount = 'database')
+ * @method static \LuchTech\OpenBao\Resources\Transit transit(string $mount = 'transit')
  * @method static \LuchTech\OpenBao\Resources\Sys sys()
  * @method static void purge(?string $name = null)
  *

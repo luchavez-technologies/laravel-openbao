@@ -41,21 +41,32 @@ jobs:
       OPENBAO_ADDR: http://127.0.0.1:8200
       OPENBAO_TOKEN: ci-root-token
       OPENBAO_VERSION: ${{ matrix.openbao }}
+      # OpenBao reaches Postgres by container name on a shared Docker network.
+      OPENBAO_TEST_POSTGRES: postgresql://{{username}}:{{password}}@postgres:5432/postgres?sslmode=disable
+      OPENBAO_TEST_POSTGRES_PASSWORD: ci-postgres-root
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Start OpenBao dev server
+      - name: Start Postgres and the OpenBao dev server
         run: |
-          docker run -d --name openbao -p 8200:8200 \
+          docker network create bao
+          docker run -d --name postgres --network bao \
+            -e POSTGRES_PASSWORD="$OPENBAO_TEST_POSTGRES_PASSWORD" postgres:19-alpine
+          docker run -d --name openbao --network bao -p 8200:8200 \
             openbao/openbao:${{ matrix.openbao }} \
             server -dev -dev-root-token-id="$OPENBAO_TOKEN" -dev-listen-address=0.0.0.0:8200
-          for i in $(seq 1 30); do
-            curl -sf "$OPENBAO_ADDR/v1/sys/health" && exit 0
+          for i in $(seq 1 60); do
+            if curl -sf "$OPENBAO_ADDR/v1/sys/health" >/dev/null && docker exec postgres pg_isready -U postgres >/dev/null; then
+              # The static role rotates the password of a user that already exists.
+              docker exec postgres psql -U postgres -c "CREATE ROLE it_static LOGIN PASSWORD 'initial';"
+              exit 0
+            fi
             sleep 1
           done
           docker logs openbao
+          docker logs postgres
           exit 1
 
       - name: Setup PHP
@@ -72,4 +83,6 @@ jobs:
 
       - name: OpenBao logs on failure
         if: failure()
-        run: docker logs openbao
+        run: |
+          docker logs openbao
+          docker logs postgres

@@ -219,7 +219,19 @@ Bao::assertRead('myapp/stripe');
   - **Tests:**
     - 49 unit and Laravel tests;
     - 11 integration tests on 2.7.4 and 2.6.6, including AppRole and userpass logins from config, logging in again after a real `revoke-self`, and wrong credentials.
-- [ ] Phase 3
+- [x] Phase 3: database, transit, leases (2026-12-21)
+  - **What's built:**
+    - `Bao::database()`: `staticCredentials()`, `credentials()` (dynamic, with a lease) and `rotate()`. `DatabaseCredentials` redacts the password in dumps and refuses to serialize.
+    - `Bao::transit()`: `encrypt` (binary-safe, optional derived-key context), `decrypt`, `rewrap`, `createKey`, `rotate`, `key`, `isCiphertext`.
+    - `Bao::sys()`: `renewLease` and `revokeLease`.
+    - **Eloquent cast** `LuchTech\OpenBao\Casts\Encrypted` (`Encrypted::using('payments')`): the row holds only `vault:v…`, and a value that isn't ciphertext yet reads as it is, so a column can be encrypted gradually.
+    - **Fake:** transit gives reversible fake ciphertext tied to its key and version; `withDatabaseRole()` covers static and dynamic roles; leases work too.
+  - **Tests:**
+    - integration on 2.7.4 and 2.6.6 against a real Postgres 19, covering static read and rotate, a dynamic lease with renew and revoke, and the transit round trip with rotate and rewrap;
+    - CI now starts Postgres beside OpenBao on one Docker network.
+  - **Deferred:**
+    - transit `datakey` and batch calls, until someone asks;
+    - admin calls (mounts, auth methods, policies, database config, init/unseal), until Phase 5, when switching the LaraKube CLI shows exactly which ones it needs. Real setup is mostly done by operators, and app code shouldn't hold those powers.
 - [ ] Phase 4
 - [ ] Phase 5
 

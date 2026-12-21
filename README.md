@@ -46,6 +46,22 @@ Bao::connection('ops')->sys()->health();
 
 Logins are cached (encrypted with your app key) until shortly before they expire, and done again by themselves if OpenBao revokes the token.
 
+Database passwords that OpenBao rotates, and encryption where the key never leaves OpenBao:
+
+```php
+$db = Bao::database()->staticCredentials('app');        // $db->username, $db->password()
+$ro = Bao::database()->credentials('reporting');        // a new user, with a lease to renew or revoke
+
+$ciphertext = Bao::transit()->encrypt('payments', '4242 4242 4242 4242');   // vault:v1:...
+Bao::transit()->decrypt('payments', $ciphertext);
+
+// Or let Eloquent do it: the column only ever holds ciphertext.
+protected function casts(): array
+{
+    return ['card_number' => Encrypted::using('payments')];
+}
+```
+
 In tests, swap in an in-memory OpenBao that behaves like the real one:
 
 ```php

@@ -10,8 +10,10 @@ use LuchTech\OpenBao\Exceptions\OpenBaoException;
 use LuchTech\OpenBao\Exceptions\PermissionDeniedException;
 use LuchTech\OpenBao\Http\OpenBaoConnector;
 use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
+use LuchTech\OpenBao\Resources\Database;
 use LuchTech\OpenBao\Resources\KeyValue;
 use LuchTech\OpenBao\Resources\Sys;
+use LuchTech\OpenBao\Resources\Transit;
 use LuchTech\OpenBao\Support\Payload;
 use Saloon\Exceptions\Request\FatalRequestException;
 use SensitiveParameter;
@@ -71,6 +73,16 @@ class OpenBao
     public function kv(string $mount = 'secret'): KeyValue
     {
         return new KeyValue($this, $mount);
+    }
+
+    public function database(string $mount = 'database'): Database
+    {
+        return new Database($this, $mount);
+    }
+
+    public function transit(string $mount = 'transit'): Transit
+    {
+        return new Transit($this, $mount);
     }
 
     public function sys(): Sys

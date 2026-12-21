@@ -7,7 +7,7 @@ arch('it will not use debugging functions')
 arch('the client works without Laravel')
     ->expect('LuchTech\OpenBao')
     ->not->toUse('Illuminate')
-    ->ignoring(['LuchTech\OpenBao\OpenBaoServiceProvider', 'LuchTech\OpenBao\Facades', 'LuchTech\OpenBao\Laravel']);
+    ->ignoring(['LuchTech\OpenBao\OpenBaoServiceProvider', 'LuchTech\OpenBao\Facades', 'LuchTech\OpenBao\Laravel', 'LuchTech\OpenBao\Casts']);
 
 arch('every exception is an OpenBaoException')
     ->expect('LuchTech\OpenBao\Exceptions')

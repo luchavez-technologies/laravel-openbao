@@ -1,6 +1,6 @@
 # OpenBao for Laravel: a public package
 
-A Laravel package for OpenBao (also usable with HashiCorp Vault where the APIs match), published on Packagist as `luchtech/laravel-openbao`. The README and docs credit the LaraKube team.
+A Laravel package for OpenBao (also usable with HashiCorp Vault where the APIs match), published on Packagist as `luchtech/laravel-openbao`. The README and docs credit **LuchTech Web Development Services, the team behind LaraKube Cloud** (linking to https://cloud.larakube.app): always that full name and "LaraKube Cloud", never bare "LaraKube".
 
 > **Why `luchtech/`:** the `larakube` vendor on Packagist belongs to an unrelated project, so it isn't available.
 

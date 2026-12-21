@@ -10,7 +10,7 @@ A fluent Laravel client for [OpenBao](https://openbao.org): stored secrets, data
 
 > **Work in progress.** Nothing is released yet. Follow the repo to hear when `v0.1.0` lands.
 
-Made by the team behind LaraKube, who run OpenBao in production.
+Made by [LuchTech Web Development Services](https://github.com/luchavez-technologies), the team behind [LaraKube Cloud](https://cloud.larakube.app), where we run OpenBao in production.
 
 ## License
 

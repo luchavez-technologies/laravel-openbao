@@ -190,3 +190,29 @@ Bao::assertRead('myapp/stripe');
 - [ ] Phase 3
 - [ ] Phase 4
 - [ ] Phase 5
+
+### CI/CD (2026-12-21)
+
+Spatie's current setup, checked against `spatie/laravel-permission`, `laravel-backup` and `laravel-data`, plus three additions for a package that handles secrets.
+
+- **From Spatie:**
+  - `run-tests`: Ubuntu and Windows, PHP 8.3 to 8.5, Laravel 12 and 13, lowest and stable dependencies.
+  - `PHPStan`: at `max`, now also on pull requests, as Spatie's does.
+  - `Fix PHP code style issues`: Pint commits fixes.
+  - `Update Changelog`: on a published release.
+  - Dependabot for Actions, plus `dependabot-auto-merge` for minor and patch updates. Its repo check was wrong (`luchtech/…`), so it would never have run; fixed.
+- **Added:**
+  - **`integration`:** a real OpenBao dev server, 2.7.4 and 2.6.6, on every push and PR, and weekly so a new OpenBao release that breaks us shows up first. Tests live in `tests/Integration` (group `integration`) and skip unless `OPENBAO_ADDR` is set.
+  - **`composer-audit`:** daily, and on `composer.json` changes.
+  - **`.github/SECURITY.md`:** the issue template already linked to it.
+- **Finding:** OpenBao 2.7.4 **rejects `X-Bao-Token` (403) and accepts only `X-Vault-Token`**. A test pins this, so the client must send `X-Vault-Token`.
+- **Releasing:**
+  1. Tag `vX.Y.Z` on `main`.
+  2. Publish a GitHub release with notes. That writes `CHANGELOG.md`, and Packagist picks up the tag through its webhook.
+  3. Before `v1.0.0`, breaking changes bump the minor version.
+- **Repo settings for James to switch on:**
+  - the Packagist GitHub webhook (the "not auto-updated" banner);
+  - "Allow auto-merge" (Dependabot auto-merge needs it);
+  - private vulnerability reporting;
+  - Discussions (the issue template links to it);
+  - topics and a homepage.

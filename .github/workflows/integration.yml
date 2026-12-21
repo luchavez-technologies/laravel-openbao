@@ -1,0 +1,75 @@
+name: integration
+
+on:
+  push:
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'phpunit.xml.dist'
+      - '.github/workflows/integration.yml'
+  pull_request:
+    paths:
+      - '**.php'
+      - 'composer.json'
+      - 'phpunit.xml.dist'
+      - '.github/workflows/integration.yml'
+  schedule:
+    # Weekly, so a new OpenBao release that breaks us shows up before a user reports it.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openbao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both maintained release lines. Bump deliberately when OpenBao ships.
+        openbao: ['2.7.4', '2.6.6']
+
+    name: OpenBao ${{ matrix.openbao }}
+
+    env:
+      OPENBAO_ADDR: http://127.0.0.1:8200
+      OPENBAO_TOKEN: ci-root-token
+      OPENBAO_VERSION: ${{ matrix.openbao }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Start OpenBao dev server
+        run: |
+          docker run -d --name openbao -p 8200:8200 \
+            openbao/openbao:${{ matrix.openbao }} \
+            server -dev -dev-root-token-id="$OPENBAO_TOKEN" -dev-listen-address=0.0.0.0:8200
+          for i in $(seq 1 30); do
+            curl -sf "$OPENBAO_ADDR/v1/sys/health" && exit 0
+            sleep 1
+          done
+          docker logs openbao
+          exit 1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Install composer dependencies
+        uses: ramsey/composer-install@v4
+
+      - name: Run integration tests
+        run: vendor/bin/pest --ci --group=integration
+
+      - name: OpenBao logs on failure
+        if: failure()
+        run: docker logs openbao

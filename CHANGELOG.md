@@ -2,6 +2,21 @@
 
 All notable changes to `laravel-openbao` will be documented in this file.
 
+## v0.1.1 - 2026-12-21
+
+**Fixed**
+
+- A database connection whose `openbao` setting is removed while the app runs now connects as usual, instead of failing with a `TypeError`. Found while moving LaraKube Cloud's own Postgres password onto the package.
+
+**Added**
+
+- `assertNotSent()` on `Bao::fake()`, the counterpart of `assertSent()`.
+
+**Docs**
+
+- The opening example no longer scrolls sideways.
+- The docs now live at https://docs.luchtech.dev/laravel-openbao
+
 ## v0.1.0 - 2026-12-21
 
 The first release of OpenBao for Laravel, by LuchTech Web Development Services, the team behind LaraKube Cloud.

@@ -157,6 +157,7 @@ Bao::assertRead('myapp/stripe');
 ### Phase 5: release and dogfood
 
 - **Docs site or a thorough README, changelog, `v0.1.0` tag, Packagist.**
+- **LaraKube Cloud uses it first:** its own OpenBao client is swapped for the package on Cloud's `feat/laravel-openbao` branch. Plan: `cloud/plans/active/cloud-uses-laravel-openbao.md`.
 - **Switch the LaraKube CLI** from its own connector to the package, through the custom sender (port-forward).
   - The full CLI suite must pass.
   - Run `secrets:*` once on `kiri` after `./build`.
@@ -265,6 +266,10 @@ Bao::assertRead('myapp/stripe');
   - **Chosen over Starlight**, whose community versioning plugin versions the whole site at once, not per package.
   - **Not built yet:** the site itself. Its repo, domain and hosting are James's call. `/docs` is export-ignored, so installs don't ship it.
 - [ ] Phase 5
+  - [x] `v0.1.0` tagged and on Packagist, after an end-to-end run on a fresh Laravel 13 app (JWT login, Postgres and MySQL rotation, transit, the `.env` commands) that found and fixed three bugs.
+  - [x] LaraKube Cloud's vault swapped onto the package (branch, full suite green). Not yet run on cloud.test or staging.
+  - [ ] Switch the LaraKube CLI.
+  - [ ] Announce.
 
 ### CI/CD (2026-12-21)
 

@@ -171,7 +171,14 @@ Bao::assertRead('myapp/stripe');
 
 ## Progress
 
-- [ ] Phase 0
+- [ ] Phase 0: mostly done (2026-12-21); one item left
+  - **Names:**
+    - `luchtech` has no packages on Packagist, and no Packagist user has that name. **James submits the repo on packagist.org** to claim the vendor: Packagist gives a vendor to the first package published under it.
+    - GitHub `luchtech` is James's own account. The repo is `luchavez-technologies/laravel-openbao`.
+  - **OpenBao:** latest stable is **v2.7.4 (2026-12-17)**, from the GitHub releases API (a web search had said 2.7.2). The 2.6 line still gets fixes (v2.6.6, 2026-11-19). Namespaces exist and are actively fixed in 2.7.x; the version that introduced them wasn't checked. CI's dev server pins `2.7.4` and moves deliberately.
+  - **Saloon:** v4.5.3 (2026-12-02). `saloonphp/laravel-plugin` is now **v5.0.2**: it needs Saloon `^4.0` and Laravel `^12.39 || ^13.0`. **Decision:** the package depends on `saloonphp/saloon` only, not the plugin, so apps aren't forced onto a plugin version. The LaraKube CLI still pins plugin `^4.0`, a separate upgrade for the CLI.
+  - **Laravel / PHP:** Laravel 12 and 13, PHP 8.3 to 8.5. CI runs that matrix on Ubuntu and Windows, and it passed on the first push.
+  - **Left:** which KV v2, transit, database and Kubernetes-auth endpoints match Vault. Settle it during Phase 1 by testing against both, before the README claims anything.
 - [x] Scaffold (from Phase 1), done ahead because James approved creating the repo:
   - created from `spatie/package-skeleton-laravel`; `configure.php` run unattended (Ray off);
   - removed the migration, model factory, views and sample command;

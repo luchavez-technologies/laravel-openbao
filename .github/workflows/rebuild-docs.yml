@@ -1,0 +1,26 @@
+name: Rebuild the docs site
+
+# docs.luchtech.dev copies each release's docs/ when it builds. This starts that build.
+# Needs the repository secret DOCS_DEPLOY_HOOK: the Cloudflare Pages deploy hook URL.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the deploy hook
+        env:
+          HOOK: ${{ secrets.DOCS_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::DOCS_DEPLOY_HOOK isn't set, so docs.luchtech.dev wasn't rebuilt."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null

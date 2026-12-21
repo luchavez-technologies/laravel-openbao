@@ -10,6 +10,31 @@ A fluent Laravel client for [OpenBao](https://openbao.org): stored secrets, data
 
 > **Work in progress.** Nothing is released yet. Follow the repo to hear when `v0.1.0` lands.
 
+## A first look
+
+The core client works on its own, with or without Laravel:
+
+```php
+use LuchTech\OpenBao\OpenBao;
+
+$bao = OpenBao::make('https://bao.example.com', token: $token);
+
+$bao->kv()->put('myapp/stripe', ['secret' => $value]);
+$bao->kv()->get('myapp/stripe')->get('secret');
+$bao->kv()->get('myapp/stripe', version: 2);
+$bao->kv()->patch('myapp/stripe', ['webhook' => $hook]);   // keeps the other keys
+$bao->kv()->list('myapp');                                // ['stripe', 'mail/']
+$bao->kv()->find('myapp/missing');                        // null
+
+$bao->sys()->health()->isReady();
+```
+
+Secrets are hard to leak by accident: `dd()`, `var_dump()` and `json_encode()` show a secret's keys but never its values, a secret refuses to be serialized into a cache or a queued job, and errors never carry your token.
+
+Every error is a typed exception: `NotFoundException`, `PermissionDeniedException`, `SealedException`, `InvalidRequestException`, `ServerException`, `ConnectionException`, all extending `OpenBaoException`.
+
+Tested against real OpenBao servers (2.7 and 2.6) on every change.
+
 Made by [LuchTech Web Development Services](https://github.com/luchavez-technologies), the team behind [LaraKube Cloud](https://cloud.larakube.app), where we run OpenBao in production.
 
 ## License

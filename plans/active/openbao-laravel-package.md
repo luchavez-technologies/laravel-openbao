@@ -185,7 +185,24 @@ Bao::assertRead('myapp/stripe');
   - PHP `^8.3`, Laravel 12 and 13 (Laravel 11 no longer gets security fixes);
   - PHPStan at `max`; MIT licence in the company's name; no `FUNDING.yml` until Sponsors is set up;
   - template tests and PHPStan pass.
-- [ ] Phase 1
+- [x] Phase 1: the core client (2026-12-21)
+  - **Built:**
+    - `OpenBao::make()`; `OpenBaoConnector` (Saloon `^4.5`, token wrapped in `SensitiveParameterValue`, `X-Vault-Token` and `X-Vault-Namespace` headers, timeouts, TLS `verify`);
+    - `kv($mount)`: `get`, `find`, `put` (with check-and-set), `patch`, `list`, `delete`, `undelete`, `destroy`, `metadata`, `purge`;
+    - `sys()`: `health` (never throws for sealed, uninitialised or standby), `sealStatus`.
+  - **Typed exceptions:** they hold only the method, the path, the status and OpenBao's errors, never the request or the response.
+  - **Paths:** each path segment is URL-encoded; `.` and `..` are refused.
+  - **`Secret` redacts its values** in `print_r`, `var_dump`, `var_export`, Symfony `dump()` and `json_encode`, and throws on `serialize()`.
+  - **Checked against a real 2.7.4 server, not from memory:**
+    - PATCH needs `application/merge-patch+json` (415 otherwise);
+    - listing is `GET …?list=true`, and an empty path is 404 with `{"errors":[]}`;
+    - a sealed server answers 503 `"Vault is sealed"`;
+    - an empty JSON body must be `{}`: OpenBao rejects `[]` with 400, which is what Laravel's HTTP client sends.
+  - **Tests:**
+    - 31 unit tests (Saloon `MockClient`), including redaction;
+    - arch rules: the client uses no `Illuminate`, every exception extends `OpenBaoException`, requests stay internal;
+    - 8 integration tests on OpenBao 2.7.4 and 2.6.6: the full key-value lifecycle, check-and-set, 404, 403, unreachable, namespaces.
+  - **Still open:** testing against HashiCorp Vault before the README claims Vault support. Namespaces are Vault Enterprise-only, so those tests would skip there.
 - [ ] Phase 2
 - [ ] Phase 3
 - [ ] Phase 4

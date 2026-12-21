@@ -1,70 +1,166 @@
-# OpenBao for Laravel
+<p align="center">
+  <img src="https://raw.githubusercontent.com/luchavez-technologies/laravel-openbao/main/art/hero.png" alt="OpenBao for Laravel: keep secrets out of your .env and your database, and rotate passwords without downtime" width="100%">
+</p>
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/luchtech/laravel-openbao.svg?style=flat-square)](https://packagist.org/packages/luchtech/laravel-openbao)
-[![Tests](https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/luchavez-technologies/laravel-openbao/actions?query=workflow%3Arun-tests+branch%3Amain)
-[![Real OpenBao](https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/integration.yml?branch=main&label=real%20OpenBao&style=flat-square)](https://github.com/luchavez-technologies/laravel-openbao/actions?query=workflow%3Aintegration+branch%3Amain)
-[![PHPStan](https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/phpstan.yml?branch=main&label=PHPStan%20max&style=flat-square)](https://github.com/luchavez-technologies/laravel-openbao/actions?query=workflow%3APHPStan+branch%3Amain)
-[![Total Downloads](https://img.shields.io/packagist/dt/luchtech/laravel-openbao.svg?style=flat-square)](https://packagist.org/packages/luchtech/laravel-openbao)
+<p align="center">
+  <a href="https://packagist.org/packages/luchtech/laravel-openbao"><img src="https://img.shields.io/packagist/v/luchtech/laravel-openbao.svg?style=flat-square&label=version" alt="Latest version"></a>
+  <a href="https://packagist.org/packages/luchtech/laravel-openbao"><img src="https://img.shields.io/packagist/dt/luchtech/laravel-openbao.svg?style=flat-square" alt="Total downloads"></a>
+  <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/run-tests.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/run-tests.yml?branch=main&label=tests&style=flat-square" alt="Tests"></a>
+  <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/integration.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/integration.yml?branch=main&label=real%20OpenBao%20%2B%20Postgres&style=flat-square" alt="Tested against a real OpenBao and Postgres"></a>
+  <a href="https://github.com/luchavez-technologies/laravel-openbao/actions/workflows/phpstan.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/luchavez-technologies/laravel-openbao/phpstan.yml?branch=main&label=PHPStan%20max&style=flat-square" alt="PHPStan at max level"></a>
+  <br>
+  <img src="https://img.shields.io/packagist/dependency-v/luchtech/laravel-openbao/php?style=flat-square" alt="PHP version">
+  <img src="https://img.shields.io/badge/Laravel-12%20%7C%2013-blue?style=flat-square" alt="Laravel 12 and 13">
+  <img src="https://img.shields.io/badge/OpenBao-2.6%20%7C%202.7-teal?style=flat-square" alt="OpenBao 2.6 and 2.7">
+  <a href="LICENSE.md"><img src="https://img.shields.io/packagist/l/luchtech/laravel-openbao.svg?style=flat-square" alt="MIT licence"></a>
+</p>
 
-A fluent Laravel client for [OpenBao](https://openbao.org): stored secrets, database passwords that rotate without taking your app down, logging in from Kubernetes, encryption as a service, and a test fake.
-
-> **Work in progress.** Nothing is released yet. Follow the repo to hear when `v0.1.0` lands.
-
-## A first look
-
-The core client works on its own, with or without Laravel:
+**A fluent Laravel client for [OpenBao](https://openbao.org).** Read secrets with a facade. Give your database a password that rotates itself without taking the app down. Encrypt customer data with a key your server never sees. Test all of it with `Bao::fake()`.
 
 ```php
-use LuchTech\OpenBao\OpenBao;
-
-$bao = OpenBao::make('https://bao.example.com', token: $token);
-
-$bao->kv()->put('myapp/stripe', ['secret' => $value]);
-$bao->kv()->get('myapp/stripe')->get('secret');
-$bao->kv()->get('myapp/stripe', version: 2);
-$bao->kv()->patch('myapp/stripe', ['webhook' => $hook]);   // keeps the other keys
-$bao->kv()->list('myapp');                                // ['stripe', 'mail/']
-$bao->kv()->find('myapp/missing');                        // null
-
-$bao->sys()->health()->isReady();
+Bao::kv()->get('shop/stripe')->get('secret');                 // a secret, not an .env line
+'openbao' => ['role' => 'app'],                               // a database password that rotates itself
+'tax_id' => Encrypted::using('customers'),                    // a column only OpenBao can read
 ```
 
-In Laravel, set `OPENBAO_ADDR` and a login, then use the `Bao` facade:
+> [!NOTE]
+> **Not released yet.** The code is tested and the API is settling. Watch the repo for `v0.1.0`.
+
+> [!TIP]
+> **Built by the team behind [LaraKube Cloud](https://cloud.larakube.app).** OpenBao already guards the production secrets on the clusters we run. This package grew out of a real incident there: a database password rotated, nothing told the app, and Postgres refused every new connection until someone restarted it. The [rotation test](tests/Integration/RotationTest.php) reproduces that failure on a real Postgres in CI, and proves the package recovers by itself.
+
+---
+
+- [Why OpenBao, and not the database or `.env`?](#why-openbao-and-not-the-database-or-env)
+- [Installation](#installation)
+- [Run OpenBao on your machine in one line](#run-openbao-on-your-machine-in-one-line)
+- [Everyday examples](#everyday-examples)
+- [Artisan commands](#artisan-commands)
+- [Logging in](#logging-in)
+- [Testing your app](#testing-your-app)
+- [Safety built in](#safety-built-in)
+
+## Why OpenBao, and not the database or `.env`?
+
+Most Laravel apps keep secrets in two places: `.env`, and a column such as `users.stripe_token` or `teams.shopify_access_token`. Both work until the day something leaks.
+
+| | In `.env` or a database column | In OpenBao |
+| --- | --- | --- |
+| **A leaked database dump or backup** | Every customer's tokens leak with it. Laravel's `encrypted` cast helps only while `APP_KEY` stays secret, and `APP_KEY` sits in the `.env` on the same server. | The dump holds `vault:v1:…` ciphertext and paths. The key never leaves OpenBao. |
+| **Who can read it** | Anyone who can read the table, or the file: every developer with production database access, every support tool. | Per-app policies: the web app reads `shop/*`, the reporting job reads nothing secret. |
+| **Who read it, and when** | No record. | Every read and write in OpenBao's audit log. |
+| **Rotating a password** | Edit `.env`, redeploy, hope nothing cached the old one. | OpenBao rotates it on a schedule, and this package reconnects by itself. |
+| **A staging copy of production** | Copies the secrets too. | Staging logs in with its own role and sees only staging paths. |
+| **Database users** | One shared password, forever. | Optionally a fresh user per app instance, which OpenBao drops when its lease ends. |
+
+[OpenBao](https://openbao.org) is the open-source community fork of HashiCorp Vault, created after Vault moved to the Business Source License. It is MPL-2.0, hosted by the Linux Foundation's [OpenSSF](https://openssf.org), and free to self-host: there is no paid edition.
+
+## Installation
+
+```bash
+composer require luchtech/laravel-openbao
+```
 
 ```dotenv
 OPENBAO_ADDR=https://bao.example.com
-OPENBAO_AUTH=kubernetes        # or token, approle, jwt, userpass
-OPENBAO_ROLE=my-app
+OPENBAO_TOKEN=...        # or a proper login, see "Logging in"
 ```
+
+Publish the config if you want to change the defaults:
+
+```bash
+php artisan vendor:publish --tag=openbao-config
+```
+
+## Run OpenBao on your machine in one line
+
+```bash
+docker run --rm -p 8200:8200 openbao/openbao:2.7.4 server -dev -dev-root-token-id=dev-only-token
+```
+
+```dotenv
+OPENBAO_ADDR=http://127.0.0.1:8200
+OPENBAO_TOKEN=dev-only-token
+```
+
+A dev server keeps everything in memory and starts unsealed with a key-value store at `secret/`. Use it to try the package, never in production.
+
+## Everyday examples
+
+### Your Stripe and Mailgun keys, out of `.env`
+
+Move them with one command:
+
+```bash
+php artisan bao:env:push STRIPE_SECRET MAILGUN_SECRET
+```
+
+Your `.env` now holds references instead of keys:
+
+```dotenv
+OPENBAO_RESOLVE_CONFIG=true
+STRIPE_SECRET="bao://secret/my-shop/production#STRIPE_SECRET"
+MAILGUN_SECRET="bao://secret/my-shop/production#MAILGUN_SECRET"
+```
+
+`config('services.stripe.secret')` still returns the real key; nothing else in your app changes. References are resolved when the app boots, each secret is read once and then cached (encrypted) for five minutes. `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
+
+### Your customers' API tokens, out of your database
+
+The token a customer pasted when they connected their Shopify store, or the OAuth token from "Connect your Google account":
 
 ```php
 use LuchTech\OpenBao\Facades\Bao;
 
-Bao::kv()->get('myapp/stripe')->get('secret');
-Bao::connection('ops')->sys()->health();
+// When they connect
+Bao::kv()->put("teams/{$team->id}/shopify", [
+    'access_token' => $request->input('access_token'),
+    'shop' => $request->input('shop'),
+]);
+
+// When a job syncs their orders
+$shopify = Bao::kv()->get("teams/{$team->id}/shopify");
+Http::withToken($shopify->get('access_token'))->get(...);
+
+// When they disconnect
+Bao::kv()->purge("teams/{$team->id}/shopify");
 ```
 
-Logins are cached (encrypted with your app key) until shortly before they expire, and done again by themselves if OpenBao revokes the token.
-
-Database passwords that OpenBao rotates, and encryption where the key never leaves OpenBao:
+Every write keeps the previous version, so a bad update is one call away from undone:
 
 ```php
-$db = Bao::database()->staticCredentials('app');        // $db->username, $db->password()
-$ro = Bao::database()->credentials('reporting');        // a new user, with a lease to renew or revoke
-
-$ciphertext = Bao::transit()->encrypt('payments', '4242 4242 4242 4242');   // vault:v1:...
-Bao::transit()->decrypt('payments', $ciphertext);
-
-// Or let Eloquent do it: the column only ever holds ciphertext.
-protected function casts(): array
-{
-    return ['card_number' => Encrypted::using('payments')];
-}
+Bao::kv()->patch("teams/{$team->id}/shopify", ['access_token' => $new]);   // keeps 'shop'
+Bao::kv()->get("teams/{$team->id}/shopify", version: 1);                   // what it was before
+Bao::kv()->find("teams/{$team->id}/stripe");                               // null if never connected
 ```
 
-### Database passwords that rotate without downtime
+### Tax IDs, bank accounts and other personal data, encrypted
 
-Point a connection at an OpenBao static role. The app asks OpenBao for the username and password when it connects, and caches them until shortly before the next rotation. If the database refuses them anyway (someone rotated early), it fetches fresh ones and connects again, instead of failing until a restart.
+```php
+use LuchTech\OpenBao\Casts\Encrypted;
+
+class Customer extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'tax_id' => Encrypted::using('customers'),
+            'iban' => Encrypted::using('customers'),
+        ];
+    }
+}
+
+$customer->tax_id = '123-45-6789';    // stored as vault:v1:…
+$customer->tax_id;                    // '123-45-6789'
+```
+
+The encryption key lives in OpenBao and never reaches your server, so a database dump alone reveals nothing. Already have plain-text rows? `php artisan bao:transit:encrypt Customer` encrypts them in place. Rotated the key? `php artisan bao:transit:rewrap Customer` moves every row to the new version.
+
+Each encrypt or decrypt is a request to OpenBao, so use it for sensitive fields, not for columns you show 500 times on one page.
+
+### A database password that rotates itself
+
+Ask your operator for an OpenBao [static database role](https://openbao.org/docs/secrets/databases/) (OpenBao then owns the password of an existing database user), and point your connection at it:
 
 ```php
 // config/database.php
@@ -72,55 +168,100 @@ Point a connection at an OpenBao static role. The app asks OpenBao for the usern
     'driver' => 'pgsql',
     'host' => env('DB_HOST'),
     'database' => env('DB_DATABASE'),
-    'openbao' => ['role' => 'app'],   // mount, connection and 'dynamic' => true are optional
+    'openbao' => ['role' => 'my-shop'],
 ],
 ```
 
-Connections already open keep working: Postgres and MySQL check the password only when connecting.
+No `DB_PASSWORD` anywhere. The app fetches the credentials when it connects and caches them until shortly before the next rotation. If the database refuses them anyway (someone rotated early), it fetches fresh ones and reconnects once, instead of failing every request until a restart. Connections already open keep working, because Postgres and MySQL check the password only when connecting.
 
-### Secrets in config, without writing them to disk
+Want a fresh database user per app instance, dropped automatically when it stops? Use a dynamic role: `'openbao' => ['role' => 'reporting', 'dynamic' => true]`.
 
-```dotenv
-OPENBAO_RESOLVE_CONFIG=true
-```
+### Anything else, in plain PHP
+
+The client works without Laravel too:
 
 ```php
-// config/services.php
-'stripe' => ['secret' => 'bao://secret/myapp/stripe#secret'],
+use LuchTech\OpenBao\OpenBao;
+
+$bao = OpenBao::make('https://bao.example.com', token: $token);
+
+$bao->kv()->list('teams');                                // ['1/', '2/', ...]
+$bao->database()->staticCredentials('my-shop');           // ->username, ->password()
+$bao->transit()->encrypt('customers', '123-45-6789');
+$bao->sys()->health()->isReady();
 ```
 
-References are replaced when the app boots (each secret read once, then cached encrypted for 5 minutes). `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
-
-### Artisan commands
+## Artisan commands
 
 | Command | What it does |
 | --- | --- |
-| `bao:status` | The server, its seal state and version, and who the app is logged in as (warns about a root token). |
-| `bao:check` | Every `bao://` reference resolves and every OpenBao database connection connects. Exits non-zero, so it can gate a deploy. |
-| `bao:env:push STRIPE_SECRET MAIL_PASSWORD` | Moves `.env` values into OpenBao and leaves `bao://` references in their place. Refuses `APP_KEY` and `OPENBAO_*`, which the app needs to reach OpenBao. |
-| `bao:env:pull` | The reverse: puts the real values back into `.env` (asks first, because they're written as plain text). |
+| `bao:status` | Shows the server, its seal state and version, and who the app is logged in as. Warns when the app uses a root token. |
+| `bao:check` | Checks that every `bao://` reference resolves and every OpenBao database connection connects. Exits non-zero, so add it to your deploy script before the app goes live. |
+| `bao:env:push STRIPE_SECRET …` | Moves `.env` values into OpenBao and leaves `bao://` references in their place. Refuses `APP_KEY` and `OPENBAO_*`, which the app needs to reach OpenBao. |
+| `bao:env:pull` | The reverse: puts the real values back into `.env`. Asks first, since they're written as plain text. |
 | `bao:db:rotate` | Rotates a connection's database password now, then proves the app reconnects. |
 | `bao:transit:encrypt Customer` | Encrypts the existing plain-text values of a model's `Encrypted` columns. |
-| `bao:transit:rewrap Customer` | Re-encrypts them with the newest key version after you rotate the key. |
+| `bao:transit:rewrap Customer` | Re-encrypts them with the newest key version after a key rotation. |
 | `bao:cache:clear` | Forgets cached logins, database credentials and config values. |
 
-In tests, swap in an in-memory OpenBao that behaves like the real one:
+## Logging in
+
+A root token is fine on your laptop. In production, give the app a login that only reaches its own paths:
+
+| Where the app runs | `OPENBAO_AUTH` | Settings |
+| --- | --- | --- |
+| Kubernetes | `kubernetes` | `OPENBAO_ROLE`. The pod logs in with its own ServiceAccount token: nothing secret to configure. |
+| A VPS, Forge, Docker | `approle` | `OPENBAO_ROLE_ID`, `OPENBAO_SECRET_ID` |
+| CI (GitHub Actions OIDC) or another identity provider | `jwt` | `OPENBAO_ROLE`, plus `OPENBAO_JWT` or `OPENBAO_JWT_PATH` |
+| A person, for scripts | `userpass` | `OPENBAO_USERNAME`, `OPENBAO_PASSWORD` |
+| Your laptop | `token` | `OPENBAO_TOKEN` |
+
+Tokens are cached (encrypted with your app key) until shortly before they expire. If OpenBao revokes one early, the next request logs in again by itself. Several OpenBao servers or namespaces? Add connections in `config/openbao.php` and use `Bao::connection('ops')`.
+
+## Testing your app
+
+`Bao::fake()` swaps in an in-memory OpenBao that behaves like the real one: versions, check-and-set, deletes, transit, database roles, leases.
 
 ```php
-$bao = Bao::fake(['secret' => ['myapp/stripe' => ['secret' => 'sk_test']]]);
+use LuchTech\OpenBao\Facades\Bao;
 
-// ... run your code ...
+it('stores the Shopify token when a team connects', function () {
+    $bao = Bao::fake();
 
-$bao->assertWritten('myapp/stripe', fn (array $values) => $values['secret'] === 'sk_new');
+    $this->post('/integrations/shopify', ['access_token' => 'shpat_123', 'shop' => 'acme'])
+        ->assertRedirect();
+
+    $bao->assertWritten('teams/1/shopify', fn (array $values) => $values['access_token'] === 'shpat_123');
+});
+
+it('reads the Stripe key', function () {
+    Bao::fake(['secret' => ['shop/stripe' => ['secret' => 'sk_test_123']]]);
+    // ...
+});
+
+it('reconnects after a rotation', function () {
+    Bao::fake()->withDatabaseRole('my-shop', 'shop_user', 'first-password');
+    // ...
+});
 ```
 
-Secrets are hard to leak by accident: `dd()`, `var_dump()` and `json_encode()` show a secret's keys but never its values, a secret refuses to be serialized into a cache or a queued job, and errors never carry your token.
+## Safety built in
 
-Every error is a typed exception: `NotFoundException`, `PermissionDeniedException`, `SealedException`, `InvalidRequestException`, `ServerException`, `ConnectionException`, all extending `OpenBaoException`.
+- **Secrets don't leak by accident:** `dd()`, `dump()`, `var_dump()`, `print_r()` and `json_encode()` show a secret's keys, never its values.
+- **No accidental persistence:** a secret or a password refuses to be serialized into a cache, the session or a queued job. Store the path, and read it again in the job.
+- **Errors carry no secrets:** your token and the values you write never appear in exceptions or stack traces.
+- **Typed exceptions:** `NotFoundException`, `PermissionDeniedException`, `SealedException`, `InvalidRequestException`, `AuthenticationException`, `ConnectionException`, and `ServerException`, all extending `OpenBaoException`.
+- **Tested against real servers:** every change runs against real OpenBao 2.7 and 2.6 servers and a real Postgres, as well as 3 PHP versions × Laravel 12 and 13 × Linux and Windows, with PHPStan at its strictest level.
 
-Tested against real OpenBao servers (2.7 and 2.6) on every change.
+## Credits
 
-Made by [LuchTech Web Development Services](https://github.com/luchavez-technologies), the team behind [LaraKube Cloud](https://cloud.larakube.app), where we run OpenBao in production.
+Made by [LuchTech Web Development Services](https://github.com/luchavez-technologies), the team behind [LaraKube Cloud](https://cloud.larakube.app).
+
+OpenBao is a trademark of its respective owners; this package is not affiliated with or endorsed by the OpenBao project.
+
+## Security
+
+Found a vulnerability? Please report it privately, as described in [our security policy](.github/SECURITY.md).
 
 ## License
 

@@ -29,6 +29,7 @@ No `DB_USERNAME` or `DB_PASSWORD` needed.
 | `mount` | `database` | Where the database secrets engine is mounted. |
 | `connection` | the default | Which connection in `config/openbao.php`. |
 | `dynamic` | `false` | `true` for a dynamic role: a fresh database user per app instance, dropped when its lease ends. |
+| `fallback` | `false` | `true` to connect with the connection's own `username` and `password` when OpenBao can't answer. See below. |
 
 ## What happens
 
@@ -55,6 +56,19 @@ Bao::sys()->renewLease($dynamic->leaseId, 3600);
 Bao::sys()->revokeLease($dynamic->leaseId);                // OpenBao drops the user
 Bao::database()->rotate('my-shop');
 ```
+
+## When OpenBao is down
+
+By default a new database connection needs OpenBao to answer, unless the password is still cached. That is the safe choice: a stale password is no use once it has rotated.
+
+If something else already delivers the current password to the app (a Kubernetes Secret kept in step by External Secrets, for example), turn on `fallback`:
+
+```php
+'password' => env('DB_PASSWORD'),
+'openbao' => ['role' => 'app', 'fallback' => true],
+```
+
+Then, when OpenBao is unreachable, sealed or failing, the app connects with `DB_PASSWORD` and logs a warning. A refusal (403) or an unknown role still throws: those are setup mistakes, and falling back would hide them.
 
 ## Limits
 

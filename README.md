@@ -32,7 +32,7 @@ Bao::get('shop/stripe')->get('secret');
 > **Not released yet.** The code is tested and the API is settling. Watch the repo for `v0.1.0`.
 
 > [!TIP]
-> **Built by the team behind [LaraKube Cloud](https://cloud.larakube.app).** OpenBao already guards the production secrets on the clusters we run. This package grew out of a real incident there: a database password rotated, nothing told the app, and Postgres refused every new connection until someone restarted it. The [rotation test](tests/Integration/RotationTest.php) reproduces that failure on a real Postgres in CI, and proves the package recovers by itself.
+> **Built by the team behind [LaraKube Cloud](https://cloud.larakube.app), which runs on it in production:** its own secrets and its own Postgres password come through this package. OpenBao already guards the production secrets on the clusters we run. This package grew out of a real incident there: a database password rotated, nothing told the app, and Postgres refused every new connection until someone restarted it. The [rotation test](tests/Integration/RotationTest.php) reproduces that failure on a real Postgres in CI, and proves the package recovers by itself.
 
 ---
 
@@ -181,7 +181,14 @@ Ask your operator for an OpenBao [static database role](https://openbao.org/docs
 
 No `DB_PASSWORD` anywhere. The app fetches the credentials when it connects and caches them until shortly before the next rotation. If the database refuses them anyway (someone rotated early), it fetches fresh ones and reconnects once, instead of failing every request until a restart. Connections already open keep working, because Postgres and MySQL check the password only when connecting.
 
-Want a fresh database user per app instance, dropped automatically when it stops? Use a dynamic role: `'openbao' => ['role' => 'reporting', 'dynamic' => true]`.
+Want a fresh database user per app instance, dropped automatically when it stops? Use a dynamic role: `'openbao' => ['role' => 'reporting', 'dynamic' => true]`. Already deliver the password another way too? Add `'fallback' => true` and the app connects with `DB_PASSWORD` while OpenBao is down.
+
+### Endpoints without a method
+
+```php
+Bao::request('POST', 'sys/mounts/team', ['type' => 'kv', 'options' => ['version' => '2']]);
+Bao::request('GET', 'sys/policies/acl/app');
+```
 
 ### Anything else, in plain PHP
 
@@ -196,6 +203,7 @@ $bao->list('teams');                                // ['1/', '2/', ...]
 $bao->database()->staticCredentials('my-shop');           // ->username, ->password()
 $bao->transit()->encrypt('customers', '123-45-6789');
 $bao->sys()->health()->isReady();
+$bao->request('GET', 'sys/mounts');
 ```
 
 ## Artisan commands

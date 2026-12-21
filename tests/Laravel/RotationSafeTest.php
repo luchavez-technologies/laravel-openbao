@@ -1,6 +1,10 @@
 <?php
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use LuchTech\OpenBao\Exceptions\ConnectionException;
+use LuchTech\OpenBao\Exceptions\PermissionDeniedException;
 use LuchTech\OpenBao\Facades\Bao;
 use LuchTech\OpenBao\Http\Requests\Database\ReadStaticCredentials;
 use LuchTech\OpenBao\Http\Requests\KeyValue\ReadSecret;
@@ -65,6 +69,41 @@ it('connects as usual once the openbao key is removed at runtime', function (): 
     expect(DB::connection('bao-off')->select('select 1 as one')[0]->one)->toBe(1);
     $after->assertNotSent(ReadStaticCredentials::class);
 });
+
+/** A sqlite connection that gets its login from OpenBao, which can't answer. */
+function unreachableBaoConnection(string $name, array $openbao, ?string $password = 'delivered-password'): void
+{
+    Bao::fake()->respond(ReadStaticCredentials::class, fn () => throw ConnectionException::unreachable('GET', 'database/static-creds/app', 'connection refused'));
+    config()->set("database.connections.{$name}", ['driver' => 'sqlite', 'database' => ':memory:', 'username' => 'app', 'password' => $password, 'openbao' => $openbao]);
+    app()->forgetInstance('db');
+    DB::clearResolvedInstances();
+}
+
+it('connects with its configured password when OpenBao is unreachable and fallback is on', function (): void {
+    Log::spy();
+    unreachableBaoConnection('fallback-on', ['role' => 'app', 'fallback' => true]);
+
+    expect(DB::connection('fallback-on')->select('select 1 as one')[0]->one)->toBe(1);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, "database connection 'fallback-on'"))->once();
+});
+
+it('fails when OpenBao is unreachable without fallback, or with no password to fall back on', function (array $openbao, ?string $password): void {
+    unreachableBaoConnection('fallback-off', $openbao, $password);
+
+    DB::connection('fallback-off')->select('select 1');
+})->with([
+    'fallback off' => [['role' => 'app'], 'delivered-password'],
+    'no configured password' => [['role' => 'app', 'fallback' => true], ''],
+])->throws(QueryException::class, 'Could not reach OpenBao for GET database/static-creds/app');
+
+it('never falls back when OpenBao refuses: that is a setup mistake, not an outage', function (): void {
+    Bao::fake()->respond(ReadStaticCredentials::class, fn () => throw PermissionDeniedException::forResponse('GET', 'database/static-creds/app', 403, ['permission denied']));
+    config()->set('database.connections.refused', ['driver' => 'sqlite', 'database' => ':memory:', 'password' => 'p', 'openbao' => ['role' => 'app', 'fallback' => true]]);
+    app()->forgetInstance('db');
+    DB::clearResolvedInstances();
+
+    DB::connection('refused')->select('select 1');
+})->throws(QueryException::class, 'OpenBao refused GET database/static-creds/app (403)');
 
 it('refuses read/write connections for now', function (): void {
     Bao::fake();

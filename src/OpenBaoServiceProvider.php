@@ -10,11 +10,15 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
+use LuchTech\OpenBao\Exceptions\ConnectionException;
+use LuchTech\OpenBao\Exceptions\SealedException;
+use LuchTech\OpenBao\Exceptions\ServerException;
 use LuchTech\OpenBao\Laravel\ConfigResolver;
 use LuchTech\OpenBao\Laravel\DatabaseCredentialResolver;
 use LuchTech\OpenBao\Laravel\OpenBaoManager;
 use PDO;
 use PDOException;
+use Psr\Log\LoggerInterface;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -88,8 +92,8 @@ class OpenBaoServiceProvider extends PackageServiceProvider
         $factory = $this->app->make('db.factory');
         $resolver = new DatabaseCredentialResolver($this->app->make(OpenBaoManager::class));
 
-        $connect = function (bool $fresh) use ($factory, $resolver, $settings, $openbao): PDO {
-            $config = array_merge($settings, $resolver->credentials($openbao, $fresh));
+        $connect = function (bool $fresh) use ($factory, $resolver, $settings, $openbao, $name): PDO {
+            $config = array_merge($settings, $this->credentials($resolver, $settings, $openbao, $name, $fresh));
 
             return $factory->createConnector($config)->connect($config);
         };
@@ -105,6 +109,30 @@ class OpenBaoServiceProvider extends PackageServiceProvider
                 return $connect(true);
             }
         });
+    }
+
+    /**
+     * The login from OpenBao. With 'fallback' => true, an OpenBao that can't answer (unreachable, sealed,
+     * failing) leaves the connection's own username and password in place, so the app stays up on the
+     * last delivered password. A refusal or an unknown role still throws: those are setup mistakes.
+     *
+     * @param  array<array-key, mixed>  $settings
+     * @param  array<array-key, mixed>  $openbao
+     * @return array{username?: string, password?: string}
+     */
+    private function credentials(DatabaseCredentialResolver $resolver, array $settings, array $openbao, string $name, bool $fresh): array
+    {
+        try {
+            return $resolver->credentials($openbao, $fresh);
+        } catch (ConnectionException|SealedException|ServerException $e) {
+            if (($openbao['fallback'] ?? false) !== true || ! is_string($settings['password'] ?? null) || $settings['password'] === '') {
+                throw $e;
+            }
+
+            $this->app->make(LoggerInterface::class)->warning("OpenBao couldn't give database connection '{$name}' its password, so it connects with its configured one.", ['reason' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     private function leavesReferences(): bool

@@ -31,6 +31,8 @@ Bao::kv()->get('shop/stripe')->get('secret');                 // a secret, not a
 
 ---
 
+**Full documentation:** [docs/](docs/index.md)
+
 - [Why OpenBao, and not the database or `.env`?](#why-openbao-and-not-the-database-or-env)
 - [Installation](#installation)
 - [Run OpenBao on your machine in one line](#run-openbao-on-your-machine-in-one-line)

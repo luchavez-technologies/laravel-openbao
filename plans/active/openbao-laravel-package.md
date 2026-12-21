@@ -256,6 +256,14 @@ Bao::assertRead('myapp/stripe');
     - it refuses to leave references unless `resolve_config` is on (`--keep` only copies).
   - **Cache:** it gets a generation counter so `bao:cache:clear` can drop everything under hashed keys.
   - **Kubernetes question (James):** the package doesn't need Kubernetes or Stakater Reloader. It reads OpenBao at runtime, so no copied Secret goes stale. LaraKube clusters keep Reloader for apps and tools that read env vars.
+- [x] Docs live in the package (2026-12-21, decided with James)
+  - **Format:** `docs/*.md` in this repo, with Docusaurus front matter (`title`, `sidebar_position`). There are 10 pages, from Introduction to Safety. A pull request that changes a feature updates its docs in the same commit.
+  - **One docs site for all LuchTech packages (the Spatie way):**
+    - the site's build script clones each package at its latest tag, and at the last tag of each older major, and copies `docs/` in;
+    - each package is its own Docusaurus docs section, so each gets its own version dropdown;
+    - a package release pings the site to rebuild (a deploy hook or a repository dispatch).
+  - **Chosen over Starlight**, whose community versioning plugin versions the whole site at once, not per package.
+  - **Not built yet:** the site itself. Its repo, domain and hosting are James's call. `/docs` is export-ignored, so installs don't ship it.
 - [ ] Phase 5
 
 ### CI/CD (2026-12-21)

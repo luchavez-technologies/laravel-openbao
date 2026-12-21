@@ -33,7 +33,7 @@ class CheckCommand extends Command
         $check('OpenBao login ('.$manager->defaultConnection().')', fn () => $manager->connection()->token()->lookup());
 
         $resolver = new ConfigResolver($manager);
-        foreach (ConfigResolver::references(config()) as $key => $reference) {
+        foreach ($resolver->references(config()) as $key => $reference) {
             $check("config('{$key}') ← {$reference}", fn () => $resolver->read($reference));
         }
 

@@ -28,6 +28,9 @@ class OpenBaoManager
 
     private ?FakeOpenBao $fake = null;
 
+    /** @var array<string, string> config key => bao:// reference replaced at boot */
+    private array $resolvedReferences = [];
+
     /**
      * The cache and encrypter are only needed for logins, so a plain token works without an app key.
      *
@@ -110,6 +113,24 @@ class OpenBaoManager
         return $client
             ->withToken($cache->remember($key, fn () => $method->login($client)))
             ->refreshTokenUsing(fn (): string => $cache->fresh($key, fn () => $method->login($client)));
+    }
+
+    /**
+     * @internal
+     */
+    public function rememberResolvedReference(string $configKey, string $reference): void
+    {
+        $this->resolvedReferences[$configKey] = $reference;
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<string, string>
+     */
+    public function resolvedReferences(): array
+    {
+        return $this->resolvedReferences;
     }
 
     /**

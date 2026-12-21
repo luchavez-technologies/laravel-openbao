@@ -14,13 +14,6 @@ final class ConfigResolver
 {
     public const PREFIX = 'bao://';
 
-    /**
-     * Config key => reference, for every reference replaced so far in this process.
-     *
-     * @var array<string, string>
-     */
-    private static array $resolved = [];
-
     public function __construct(private readonly OpenBaoManager $bao) {}
 
     /**
@@ -47,7 +40,7 @@ final class ConfigResolver
         foreach ($references as $dotted => $reference) {
             [$mount, $path, $key] = self::parse($reference);
             $config->set($dotted, $secrets[$mount.'/'.$path][$key]);
-            self::$resolved[$dotted] = $reference;
+            $this->bao->rememberResolvedReference($dotted, $reference);
         }
 
         return count($references);
@@ -58,12 +51,12 @@ final class ConfigResolver
      *
      * @return array<string, string> config key => reference
      */
-    public static function references(Config $config): array
+    public function references(Config $config): array
     {
         $found = [];
         self::collect($config->all(), '', $found);
 
-        return self::$resolved + $found;
+        return $this->bao->resolvedReferences() + $found;
     }
 
     /**

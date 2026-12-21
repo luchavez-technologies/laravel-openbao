@@ -23,3 +23,16 @@ function sentWith(MockClient $mock): PendingRequest
 
     return $last;
 }
+
+function readSecretBody(array $values, int $version = 2): array
+{
+    return ['data' => [
+        'data' => $values,
+        'metadata' => ['created_time' => '2026-12-21T14:49:20.368146982Z', 'deletion_time' => '', 'destroyed' => false, 'version' => $version, 'custom_metadata' => null],
+    ]];
+}
+
+function loginResponse(string $token = 'fresh-token', int $ttl = 60): MockResponse
+{
+    return MockResponse::make(['auth' => ['client_token' => $token, 'lease_duration' => $ttl, 'renewable' => true, 'policies' => ['default', 'app']]]);
+}

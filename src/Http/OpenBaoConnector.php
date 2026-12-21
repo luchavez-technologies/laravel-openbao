@@ -45,6 +45,9 @@ class OpenBaoConnector extends Connector
         $clone = clone $this;
         $clone->token = $token === null || $token === '' ? null : new SensitiveParameterValue($token);
 
+        // Saloon builds the headers once and a clone shares that store: drop it, or the old token is sent.
+        unset($clone->headers);
+
         return $clone;
     }
 

@@ -11,14 +11,6 @@ use LuchTech\OpenBao\Http\Requests\KeyValue\ReadSecret;
 use LuchTech\OpenBao\Http\Requests\KeyValue\WriteSecret;
 use Saloon\Http\Faking\MockResponse;
 
-function readSecretBody(array $values, int $version = 2): array
-{
-    return ['data' => [
-        'data' => $values,
-        'metadata' => ['created_time' => '2026-12-21T14:49:20.368146982Z', 'deletion_time' => '', 'destroyed' => false, 'version' => $version, 'custom_metadata' => null],
-    ]];
-}
-
 it('reads the latest version of a secret', function (): void {
     $bao = mockedBao([ReadSecret::class => MockResponse::make(readSecretBody(['user' => 'app', 'password' => 'p2']))], $mock);
 

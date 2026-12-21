@@ -2,9 +2,12 @@
 
 namespace LuchTech\OpenBao;
 
+use Closure;
+use LuchTech\OpenBao\Auth\AuthMethod;
 use LuchTech\OpenBao\Exceptions\ConnectionException;
 use LuchTech\OpenBao\Exceptions\ErrorMapper;
 use LuchTech\OpenBao\Exceptions\OpenBaoException;
+use LuchTech\OpenBao\Exceptions\PermissionDeniedException;
 use LuchTech\OpenBao\Http\OpenBaoConnector;
 use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
 use LuchTech\OpenBao\Resources\KeyValue;
@@ -22,7 +25,37 @@ use SensitiveParameter;
  */
 class OpenBao
 {
-    final public function __construct(private readonly OpenBaoConnector $connector) {}
+    /**
+     * Called once when OpenBao refuses the token, to get a fresh one (a login). Null: no retry.
+     *
+     * @var (Closure(): string)|null
+     */
+    private ?Closure $tokenRefresher = null;
+
+    final public function __construct(private OpenBaoConnector $connector) {}
+
+    /**
+     * Log in with an auth method now, and log in again by itself whenever the token stops working.
+     */
+    public function authenticate(AuthMethod $method): static
+    {
+        $client = $this->withToken($method->login($this)->value());
+
+        return $client->refreshTokenUsing(fn (): string => $method->login($this)->value());
+    }
+
+    /**
+     * When OpenBao answers 403, call this once for a new token and retry the request with it.
+     *
+     * @param  Closure(): string  $refresher
+     */
+    public function refreshTokenUsing(Closure $refresher): static
+    {
+        $client = clone $this;
+        $client->tokenRefresher = $refresher;
+
+        return $client;
+    }
 
     public static function make(
         string $address,
@@ -68,6 +101,22 @@ class OpenBao
      * @throws OpenBaoException
      */
     public function send(OpenBaoRequest $request): Payload
+    {
+        try {
+            return $this->sendOnce($request);
+        } catch (PermissionDeniedException $denied) {
+            if ($this->tokenRefresher === null) {
+                throw $denied;
+            }
+
+            // The token may have expired or been revoked: get a new one once. A second refusal is real.
+            $this->connector = $this->connector->withToken(($this->tokenRefresher)());
+
+            return $this->sendOnce($request);
+        }
+    }
+
+    private function sendOnce(OpenBaoRequest $request): Payload
     {
         $method = $request->getMethod()->value;
         $path = $request->describe();

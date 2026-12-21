@@ -203,7 +203,22 @@ Bao::assertRead('myapp/stripe');
     - arch rules: the client uses no `Illuminate`, every exception extends `OpenBaoException`, requests stay internal;
     - 8 integration tests on OpenBao 2.7.4 and 2.6.6: the full key-value lifecycle, check-and-set, 404, 403, unreachable, namespaces.
   - **Still open:** testing against HashiCorp Vault before the README claims Vault support. Namespaces are Vault Enterprise-only, so those tests would skip there.
-- [ ] Phase 2
+- [x] Phase 2: the Laravel layer (2026-12-21)
+  - **Laravel pieces:**
+    - `config/openbao.php` with named connections; `OpenBaoManager` (singleton) behind the `Bao` facade; `OpenBao` resolvable from the container.
+    - Login methods (`src/Auth`, no Laravel): token, AppRole, userpass, JWT, Kubernetes. Kubernetes and JWT read their token file again at every login, because platforms rotate it.
+    - A failed login throws `AuthenticationException` (OpenBao answers 400, e.g. "invalid role or secret ID").
+  - **Token caching:**
+    - tokens are cached in a configurable store, encrypted with the app key, until `refresh_before` seconds before they expire;
+    - on a 403 the client logs in once more and retries (`refreshTokenUsing`), and a second 403 is thrown;
+    - the cache and encrypter load only for logins, so a plain token works without an app key.
+  - **`Bao::fake()`:** an in-memory key-value store with versions, patch, check-and-set, list, soft delete, metadata and purge. It has `respond()` for any other request, and `assertRead`, `assertWritten`, `assertNotWritten`, `assertNothingWritten`, `assertDeleted`, `assertSent` and `assertNothingSent`.
+  - **Bugs the tests caught:**
+    - Saloon builds a connector's headers once and clones share that store, so `withToken()` kept sending the old token after a refresh. It's now reset.
+    - The fake returned objects where real JSON gives arrays.
+  - **Tests:**
+    - 49 unit and Laravel tests;
+    - 11 integration tests on 2.7.4 and 2.6.6, including AppRole and userpass logins from config, logging in again after a real `revoke-self`, and wrong credentials.
 - [ ] Phase 3
 - [ ] Phase 4
 - [ ] Phase 5

@@ -1,0 +1,352 @@
+<?php
+
+namespace LuchTech\OpenBao\Testing;
+
+use Closure;
+use LogicException;
+use LuchTech\OpenBao\Exceptions\ErrorMapper;
+use LuchTech\OpenBao\Http\OpenBaoConnector;
+use LuchTech\OpenBao\Http\Requests\KeyValue\DeleteLatestVersion;
+use LuchTech\OpenBao\Http\Requests\KeyValue\DeleteMetadata;
+use LuchTech\OpenBao\Http\Requests\KeyValue\DeleteVersions;
+use LuchTech\OpenBao\Http\Requests\KeyValue\DestroyVersions;
+use LuchTech\OpenBao\Http\Requests\KeyValue\ListSecrets;
+use LuchTech\OpenBao\Http\Requests\KeyValue\PatchSecret;
+use LuchTech\OpenBao\Http\Requests\KeyValue\ReadMetadata;
+use LuchTech\OpenBao\Http\Requests\KeyValue\ReadSecret;
+use LuchTech\OpenBao\Http\Requests\KeyValue\UndeleteVersions;
+use LuchTech\OpenBao\Http\Requests\KeyValue\WriteSecret;
+use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
+use LuchTech\OpenBao\Http\Requests\Sys\Health;
+use LuchTech\OpenBao\Http\Requests\Sys\SealStatus;
+use LuchTech\OpenBao\OpenBao;
+use LuchTech\OpenBao\Support\Payload;
+use LuchTech\OpenBao\Support\SecretPath;
+use PHPUnit\Framework\Assert as PHPUnit;
+
+/**
+ * An in-memory OpenBao for tests. Key-value secrets behave like the real thing (versions,
+ * check-and-set, soft delete, 404s). Anything else can be answered with respond().
+ *
+ *     $bao = Bao::fake(['secret' => ['app/stripe' => ['key' => 'sk_test']]]);
+ *     // ... run the code under test ...
+ *     $bao->assertWritten('app/stripe', fn (array $values) => $values['key'] === 'sk_new');
+ */
+class FakeOpenBao extends OpenBao
+{
+    /**
+     * mount => path => ['current' => int, 'versions' => [n => ['values' => array, 'deleted' => bool, 'destroyed' => bool]]]
+     *
+     * @var array<string, array<string, array{current: int, versions: array<int, array{values: array<string, mixed>, deleted: bool, destroyed: bool}>}>>
+     */
+    private array $store = [];
+
+    /** @var list<OpenBaoRequest> */
+    private array $sent = [];
+
+    /** @var array<class-string<OpenBaoRequest>, Closure(OpenBaoRequest): array<string, mixed>> */
+    private array $responders = [];
+
+    /**
+     * @param  array<string, array<string, array<string, mixed>>>  $secrets  mount => path => values
+     */
+    public static function seeded(array $secrets = []): static
+    {
+        $fake = new static(new OpenBaoConnector('http://openbao.fake'));
+
+        foreach ($secrets as $mount => $paths) {
+            foreach ($paths as $path => $values) {
+                $fake->write($mount, $path, $values);
+            }
+        }
+
+        return $fake;
+    }
+
+    /**
+     * Answer every request of this class with this payload (or what the closure returns for the request).
+     *
+     * @template T of OpenBaoRequest
+     *
+     * @param  class-string<T>  $request
+     * @param  array<string, mixed>|Closure(T): array<string, mixed>  $payload
+     */
+    public function respond(string $request, array|Closure $payload): static
+    {
+        /** @var Closure(OpenBaoRequest): array<string, mixed> $responder */
+        $responder = $payload instanceof Closure ? $payload : fn (): array => $payload;
+        $this->responders[$request] = $responder;
+
+        return $this;
+    }
+
+    public function withToken(?string $token): static
+    {
+        return $this;
+    }
+
+    public function withNamespace(?string $namespace): static
+    {
+        return $this;
+    }
+
+    public function send(OpenBaoRequest $request): Payload
+    {
+        $this->sent[] = $request;
+
+        foreach ($this->responders as $class => $responder) {
+            if ($request instanceof $class) {
+                return Payload::of($responder($request));
+            }
+        }
+
+        return Payload::of(match (true) {
+            $request instanceof ReadSecret => $this->read($request),
+            $request instanceof WriteSecret => ['data' => $this->versionInfo($request->mount, $request->path, $this->write($request->mount, $request->path, $request->values(), $request->cas, $request))],
+            $request instanceof PatchSecret => ['data' => $this->versionInfo($request->mount, $request->path, $this->patch($request))],
+            $request instanceof ListSecrets => $this->list($request),
+            $request instanceof DeleteLatestVersion => $this->mark($request, $request->mount, $request->path, [$this->entry($request->mount, $request->path, $request)['current']], 'deleted', true),
+            $request instanceof DeleteVersions => $this->mark($request, $request->mount, $request->path, $request->versions, 'deleted', true),
+            $request instanceof UndeleteVersions => $this->mark($request, $request->mount, $request->path, $request->versions, 'deleted', false),
+            $request instanceof DestroyVersions => $this->mark($request, $request->mount, $request->path, $request->versions, 'destroyed', true),
+            $request instanceof ReadMetadata => $this->metadata($request),
+            $request instanceof DeleteMetadata => $this->purgePath($request),
+            $request instanceof Health => ['initialized' => true, 'sealed' => false, 'standby' => false, 'version' => 'fake'],
+            $request instanceof SealStatus => ['type' => 'shamir', 'initialized' => true, 'sealed' => false, 't' => 1, 'n' => 1, 'progress' => 0, 'version' => 'fake'],
+            default => throw new LogicException('FakeOpenBao has no answer for '.$request::class.'. Give it one with ->respond('.class_basename($request).'::class, [...]).'),
+        });
+    }
+
+    public function assertRead(string $path, string $mount = 'secret'): void
+    {
+        PHPUnit::assertNotEmpty($this->sentFor(ReadSecret::class, $mount, $path), "Expected the secret at {$mount}/{$path} to be read.");
+    }
+
+    /**
+     * @param  (Closure(array<string, mixed>): bool)|null  $check  receives the values written
+     */
+    public function assertWritten(string $path, ?Closure $check = null, string $mount = 'secret'): void
+    {
+        $writes = array_merge($this->sentFor(WriteSecret::class, $mount, $path), $this->sentFor(PatchSecret::class, $mount, $path));
+        PHPUnit::assertNotEmpty($writes, "Expected a write to {$mount}/{$path}.");
+
+        if ($check !== null) {
+            $matches = array_filter($writes, fn (OpenBaoRequest $w): bool => ($w instanceof WriteSecret || $w instanceof PatchSecret) && $check($w->values()));
+            PHPUnit::assertNotEmpty($matches, "A write to {$mount}/{$path} happened, but none matched the check.");
+        }
+    }
+
+    public function assertNotWritten(string $path, string $mount = 'secret'): void
+    {
+        PHPUnit::assertEmpty(
+            array_merge($this->sentFor(WriteSecret::class, $mount, $path), $this->sentFor(PatchSecret::class, $mount, $path)),
+            "Expected no write to {$mount}/{$path}.",
+        );
+    }
+
+    public function assertNothingWritten(): void
+    {
+        PHPUnit::assertEmpty(
+            array_filter($this->sent, fn (OpenBaoRequest $r): bool => $r instanceof WriteSecret || $r instanceof PatchSecret),
+            'Expected nothing to be written to OpenBao.',
+        );
+    }
+
+    public function assertDeleted(string $path, string $mount = 'secret'): void
+    {
+        PHPUnit::assertNotEmpty(
+            array_merge(
+                $this->sentFor(DeleteLatestVersion::class, $mount, $path),
+                $this->sentFor(DeleteVersions::class, $mount, $path),
+                $this->sentFor(DestroyVersions::class, $mount, $path),
+                $this->sentFor(DeleteMetadata::class, $mount, $path),
+            ),
+            "Expected the secret at {$mount}/{$path} to be deleted.",
+        );
+    }
+
+    /**
+     * @param  class-string<OpenBaoRequest>  $request
+     * @param  (Closure(OpenBaoRequest): bool)|null  $check
+     */
+    public function assertSent(string $request, ?Closure $check = null): void
+    {
+        $matches = array_filter($this->sent, fn (OpenBaoRequest $r): bool => $r instanceof $request && ($check === null || $check($r)));
+        PHPUnit::assertNotEmpty($matches, "Expected a {$request} to be sent.");
+    }
+
+    public function assertNothingSent(): void
+    {
+        PHPUnit::assertSame([], $this->sent, 'Expected no requests to OpenBao.');
+    }
+
+    /**
+     * @return list<OpenBaoRequest>
+     */
+    public function sent(): array
+    {
+        return $this->sent;
+    }
+
+    /**
+     * @param  class-string<OpenBaoRequest>  $class
+     * @return list<OpenBaoRequest>
+     */
+    private function sentFor(string $class, string $mount, string $path): array
+    {
+        $mount = SecretPath::normalize($mount);
+        $path = SecretPath::normalize($path);
+
+        return array_values(array_filter($this->sent, fn (OpenBaoRequest $r): bool => $r instanceof $class
+            && property_exists($r, 'mount') && property_exists($r, 'path')
+            && is_string($r->mount) && is_string($r->path)
+            && SecretPath::normalize($r->mount) === $mount && SecretPath::normalize($r->path) === $path));
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function write(string $mount, string $path, array $values, ?int $cas = null, ?OpenBaoRequest $request = null): int
+    {
+        [$mount, $path] = [SecretPath::normalize($mount), SecretPath::normalize($path)];
+        $current = $this->store[$mount][$path]['current'] ?? 0;
+
+        if ($cas !== null && $cas !== $current) {
+            throw ErrorMapper::map('POST', $request?->describe() ?? "{$mount}/data/{$path}", 400, ['check-and-set parameter did not match the current version']);
+        }
+
+        $versions = $this->store[$mount][$path]['versions'] ?? [];
+        $versions[$current + 1] = ['values' => $values, 'deleted' => false, 'destroyed' => false];
+        $this->store[$mount][$path] = ['current' => $current + 1, 'versions' => $versions];
+
+        return $current + 1;
+    }
+
+    private function patch(PatchSecret $request): int
+    {
+        $entry = $this->entry($request->mount, $request->path, $request);
+        $latest = $entry['versions'][$entry['current']];
+        if ($latest['deleted'] || $latest['destroyed']) {
+            throw ErrorMapper::map('PATCH', $request->describe(), 404, []);
+        }
+
+        $values = array_filter(array_merge($latest['values'], $request->values()), fn (mixed $v): bool => $v !== null);
+
+        return $this->write($request->mount, $request->path, $values);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function read(ReadSecret $request): array
+    {
+        $entry = $this->entry($request->mount, $request->path, $request);
+        $number = $request->version ?? $entry['current'];
+        $version = $entry['versions'][$number] ?? null;
+
+        if ($version === null || $version['deleted'] || $version['destroyed']) {
+            throw ErrorMapper::map('GET', $request->describe(), 404, []);
+        }
+
+        return ['data' => ['data' => $version['values'], 'metadata' => $this->versionInfo($request->mount, $request->path, $number)]];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function list(ListSecrets $request): array
+    {
+        $prefix = SecretPath::normalize($request->path);
+        $prefix = $prefix === '' ? '' : $prefix.'/';
+        $keys = [];
+
+        foreach (array_keys($this->store[SecretPath::normalize($request->mount)] ?? []) as $path) {
+            if ($prefix !== '' && ! str_starts_with($path, $prefix)) {
+                continue;
+            }
+            $rest = substr($path, strlen($prefix));
+            $keys[str_contains($rest, '/') ? strstr($rest, '/', true).'/' : $rest] = true;
+        }
+
+        if ($keys === []) {
+            throw ErrorMapper::map('GET', $request->describe(), 404, []);
+        }
+
+        $keys = array_keys($keys);
+        sort($keys);
+
+        return ['data' => ['keys' => $keys]];
+    }
+
+    /**
+     * @param  list<int>  $versions
+     * @return array<string, mixed>
+     */
+    private function mark(OpenBaoRequest $request, string $mount, string $path, array $versions, string $flag, bool $value): array
+    {
+        $this->entry($mount, $path, $request);
+        [$mount, $path] = [SecretPath::normalize($mount), SecretPath::normalize($path)];
+
+        foreach ($versions as $number) {
+            if (isset($this->store[$mount][$path]['versions'][$number])) {
+                $this->store[$mount][$path]['versions'][$number][$flag === 'destroyed' ? 'destroyed' : 'deleted'] = $value;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function metadata(ReadMetadata $request): array
+    {
+        $entry = $this->entry($request->mount, $request->path, $request);
+        $versions = [];
+        foreach (array_keys($entry['versions']) as $number) {
+            $versions[(string) $number] = $this->versionInfo($request->mount, $request->path, $number);
+        }
+
+        return ['data' => [
+            'current_version' => $entry['current'],
+            'oldest_version' => $entry['versions'] === [] ? 0 : min(array_keys($entry['versions'])),
+            'max_versions' => 0,
+            'cas_required' => false,
+            'versions' => $versions,
+        ]];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function purgePath(DeleteMetadata $request): array
+    {
+        unset($this->store[SecretPath::normalize($request->mount)][SecretPath::normalize($request->path)]);
+
+        return [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function versionInfo(string $mount, string $path, int $number): array
+    {
+        $version = $this->store[SecretPath::normalize($mount)][SecretPath::normalize($path)]['versions'][$number] ?? null;
+
+        return [
+            'version' => $number,
+            'created_time' => '',
+            'deletion_time' => ($version['deleted'] ?? false) ? '2000-01-01T00:00:00Z' : '',
+            'destroyed' => $version['destroyed'] ?? false,
+        ];
+    }
+
+    /**
+     * @return array{current: int, versions: array<int, array{values: array<string, mixed>, deleted: bool, destroyed: bool}>}
+     */
+    private function entry(string $mount, string $path, OpenBaoRequest $request): array
+    {
+        return $this->store[SecretPath::normalize($mount)][SecretPath::normalize($path)]
+            ?? throw ErrorMapper::map($request->getMethod()->value, $request->describe(), 404, []);
+    }
+}

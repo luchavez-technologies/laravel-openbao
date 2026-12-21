@@ -13,4 +13,10 @@ class TestCase extends Orchestra
             OpenBaoServiceProvider::class,
         ];
     }
+
+    protected function defineEnvironment($app): void
+    {
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
+        $app['config']->set('cache.default', 'array');
+    }
 }

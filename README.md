@@ -29,6 +29,33 @@ $bao->kv()->find('myapp/missing');                        // null
 $bao->sys()->health()->isReady();
 ```
 
+In Laravel, set `OPENBAO_ADDR` and a login, then use the `Bao` facade:
+
+```dotenv
+OPENBAO_ADDR=https://bao.example.com
+OPENBAO_AUTH=kubernetes        # or token, approle, jwt, userpass
+OPENBAO_ROLE=my-app
+```
+
+```php
+use LuchTech\OpenBao\Facades\Bao;
+
+Bao::kv()->get('myapp/stripe')->get('secret');
+Bao::connection('ops')->sys()->health();
+```
+
+Logins are cached (encrypted with your app key) until shortly before they expire, and done again by themselves if OpenBao revokes the token.
+
+In tests, swap in an in-memory OpenBao that behaves like the real one:
+
+```php
+$bao = Bao::fake(['secret' => ['myapp/stripe' => ['secret' => 'sk_test']]]);
+
+// ... run your code ...
+
+$bao->assertWritten('myapp/stripe', fn (array $values) => $values['secret'] === 'sk_new');
+```
+
 Secrets are hard to leak by accident: `dd()`, `var_dump()` and `json_encode()` show a secret's keys but never its values, a secret refuses to be serialized into a cache or a queued job, and errors never carry your token.
 
 Every error is a typed exception: `NotFoundException`, `PermissionDeniedException`, `SealedException`, `InvalidRequestException`, `ServerException`, `ConnectionException`, all extending `OpenBaoException`.

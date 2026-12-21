@@ -28,6 +28,19 @@ class WriteSecret extends OpenBaoRequest implements HasBody
         $this->data = new SensitiveParameterValue($data);
     }
 
+    /**
+     * @internal for the test fake
+     *
+     * @return array<string, mixed>
+     */
+    public function values(): array
+    {
+        /** @var array<string, mixed> $values */
+        $values = $this->data->getValue();
+
+        return $values;
+    }
+
     public function resolveEndpoint(): string
     {
         return self::under($this->mount, 'data', $this->path);

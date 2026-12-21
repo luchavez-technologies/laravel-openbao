@@ -26,6 +26,14 @@ final class SecretPath
         return implode('/', array_map(rawurlencode(...), $segments));
     }
 
+    /**
+     * The same path, tidied: no leading, trailing or doubled slashes.
+     */
+    public static function normalize(string $path): string
+    {
+        return rawurldecode(self::encode($path, allowEmpty: true));
+    }
+
     public static function mount(string $mount): string
     {
         return self::encode($mount);

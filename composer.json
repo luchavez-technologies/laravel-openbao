@@ -65,7 +65,7 @@
                 "LuchTech\\OpenBao\\OpenBaoServiceProvider"
             ],
             "aliases": {
-                "OpenBao": "LuchTech\\OpenBao\\Facades\\OpenBao"
+                "Bao": "LuchTech\\OpenBao\\Facades\\Bao"
             }
         }
     },

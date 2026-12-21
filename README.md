@@ -29,7 +29,7 @@ Bao::get('shop/stripe')->get('secret');
 ```
 
 > [!NOTE]
-> **Not released yet.** The code is tested and the API is settling. Watch the repo for `v0.1.0`.
+> **Featured on Laravel News:** [OpenBao for Laravel: database passwords that rotate without taking your app down](https://laravel-news.com/community/openbao-for-laravel-database-passwords-that-rotate-without-taking-your-app-down-20655).
 
 > [!TIP]
 > **Built by the team behind [LaraKube Cloud](https://cloud.larakube.app), which runs on it in production:** its own secrets and its own Postgres password come through this package. OpenBao already guards the production secrets on the clusters we run. This package grew out of a real incident there: a database password rotated, nothing told the app, and Postgres refused every new connection until someone restarted it. The [rotation test](tests/Integration/RotationTest.php) reproduces that failure on a real Postgres in CI, and proves the package recovers by itself.

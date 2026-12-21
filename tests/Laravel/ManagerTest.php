@@ -88,3 +88,12 @@ it('resolves the default connection from the container', function (): void {
     expect(app(OpenBao::class))->toBeInstanceOf(OpenBao::class)
         ->and(app(OpenBao::class)->connector()->address)->toBe('https://bao.example.com');
 });
+
+it('uses the kv_mount from config for the shortcuts', function (): void {
+    config()->set('openbao.connections.default', ['address' => 'https://bao.example.com', 'kv_mount' => 'apps', 'auth' => ['driver' => 'token', 'token' => 't']]);
+    $mock = MockClient::global([ReadSecret::class => MockResponse::make(readSecretBody(['k' => 'v']))]);
+
+    Bao::get('shop/stripe');
+
+    expect($mock->getLastPendingRequest()?->getUrl())->toBe('https://bao.example.com/v1/apps/data/shop/stripe');
+});

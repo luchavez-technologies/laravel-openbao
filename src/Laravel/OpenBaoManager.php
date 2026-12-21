@@ -102,6 +102,8 @@ class OpenBaoManager
             verify: is_bool($verify) || is_string($verify) ? $verify : true,
         );
 
+        $client = $client->usingKvMount($this->string($settings, 'kv_mount') ?? 'secret');
+
         $method = $this->authMethod($name);
         if ($method instanceof TokenAuth) {
             return $client->withToken($method->login($client)->value());

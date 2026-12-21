@@ -118,6 +118,16 @@ class FakeOpenBao extends OpenBao
         return $this;
     }
 
+    /**
+     * Changes this fake's default mount in place, so every write stays in the one store the assertions read.
+     */
+    public function usingKvMount(string $mount): static
+    {
+        $this->kvMount = $mount;
+
+        return $this;
+    }
+
     public function withNamespace(?string $namespace): static
     {
         return $this;
@@ -136,8 +146,8 @@ class FakeOpenBao extends OpenBao
         return Payload::of(match (true) {
             $request instanceof ReadSecret => $this->read($request),
             $request instanceof WriteSecret => ['data' => $this->versionInfo($request->mount, $request->path, $this->write($request->mount, $request->path, $request->values(), $request->cas, $request))],
-            $request instanceof PatchSecret => ['data' => $this->versionInfo($request->mount, $request->path, $this->patch($request))],
-            $request instanceof ListSecrets => $this->list($request),
+            $request instanceof PatchSecret => ['data' => $this->versionInfo($request->mount, $request->path, $this->patchSecret($request))],
+            $request instanceof ListSecrets => $this->listSecrets($request),
             $request instanceof DeleteLatestVersion => $this->mark($request, $request->mount, $request->path, [$this->entry($request->mount, $request->path, $request)['current']], 'deleted', true),
             $request instanceof DeleteVersions => $this->mark($request, $request->mount, $request->path, $request->versions, 'deleted', true),
             $request instanceof UndeleteVersions => $this->mark($request, $request->mount, $request->path, $request->versions, 'deleted', false),
@@ -267,7 +277,7 @@ class FakeOpenBao extends OpenBao
         return $current + 1;
     }
 
-    private function patch(PatchSecret $request): int
+    private function patchSecret(PatchSecret $request): int
     {
         $entry = $this->entry($request->mount, $request->path, $request);
         $latest = $entry['versions'][$entry['current']];
@@ -299,7 +309,7 @@ class FakeOpenBao extends OpenBao
     /**
      * @return array<string, mixed>
      */
-    private function list(ListSecrets $request): array
+    private function listSecrets(ListSecrets $request): array
     {
         $prefix = SecretPath::normalize($request->path);
         $prefix = $prefix === '' ? '' : $prefix.'/';

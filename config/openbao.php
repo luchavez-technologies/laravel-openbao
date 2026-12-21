@@ -15,6 +15,9 @@ return [
             'address' => env('OPENBAO_ADDR', 'http://127.0.0.1:8200'),
             'namespace' => env('OPENBAO_NAMESPACE'),
 
+            // The key-value mount Bao::get(), put() and the rest use. Bao::kv('other') reaches another.
+            'kv_mount' => env('OPENBAO_KV_MOUNT', 'secret'),
+
             // true, false (never in production), or the path to the CA bundle that signed the server's certificate.
             'verify' => env('OPENBAO_CACERT', true),
 

@@ -4,8 +4,11 @@ namespace LuchTech\OpenBao;
 
 use Closure;
 use LuchTech\OpenBao\Auth\AuthMethod;
+use LuchTech\OpenBao\Data\Secret;
+use LuchTech\OpenBao\Data\SecretVersion;
 use LuchTech\OpenBao\Exceptions\ConnectionException;
 use LuchTech\OpenBao\Exceptions\ErrorMapper;
+use LuchTech\OpenBao\Exceptions\NotFoundException;
 use LuchTech\OpenBao\Exceptions\OpenBaoException;
 use LuchTech\OpenBao\Exceptions\PermissionDeniedException;
 use LuchTech\OpenBao\Http\OpenBaoConnector;
@@ -23,8 +26,11 @@ use SensitiveParameter;
  * A client for one OpenBao server. Works on its own, without Laravel.
  *
  *     $bao = OpenBao::make('https://bao.example.com', token: $token);
- *     $bao->kv()->put('myapp/stripe', ['secret' => $value]);
- *     $bao->kv()->get('myapp/stripe')->get('secret');
+ *     $bao->put('myapp/stripe', ['secret' => $value]);
+ *     $bao->get('myapp/stripe')->get('secret');
+ *
+ * get(), find(), put(), patch(), list() and delete() use the default key-value mount;
+ * kv('other') reaches another one.
  */
 class OpenBao
 {
@@ -34,6 +40,8 @@ class OpenBao
      * @var (Closure(): string)|null
      */
     private ?Closure $tokenRefresher = null;
+
+    protected string $kvMount = 'secret';
 
     final public function __construct(private OpenBaoConnector $connector) {}
 
@@ -71,9 +79,81 @@ class OpenBao
         return new static(new OpenBaoConnector($address, $token, $namespace, $connectTimeout, $requestTimeout, $verify));
     }
 
-    public function kv(string $mount = 'secret'): KeyValue
+    /**
+     * A key-value mount: the default one, or another by name.
+     */
+    public function kv(?string $mount = null): KeyValue
     {
-        return new KeyValue($this, $mount);
+        return new KeyValue($this, $mount ?? $this->kvMount);
+    }
+
+    /**
+     * Use another key-value mount for get(), put() and the rest (the default is `secret`).
+     */
+    public function usingKvMount(string $mount): static
+    {
+        $client = clone $this;
+        $client->kvMount = $mount;
+
+        return $client;
+    }
+
+    /**
+     * Read a secret from the default key-value mount.
+     *
+     * @throws NotFoundException when nothing is stored there
+     */
+    public function get(string $path, ?int $version = null): Secret
+    {
+        return $this->kv()->get($path, $version);
+    }
+
+    /**
+     * Like get(), but null when nothing is stored there.
+     */
+    public function find(string $path, ?int $version = null): ?Secret
+    {
+        return $this->kv()->find($path, $version);
+    }
+
+    /**
+     * Write a new version holding exactly these values.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function put(string $path, #[SensitiveParameter] array $values, ?int $cas = null): SecretVersion
+    {
+        return $this->kv()->put($path, $values, $cas);
+    }
+
+    /**
+     * Change some keys and keep the others.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function patch(string $path, #[SensitiveParameter] array $values): SecretVersion
+    {
+        return $this->kv()->patch($path, $values);
+    }
+
+    /**
+     * The names under a path; folders end in `/`.
+     *
+     * @return list<string>
+     */
+    public function list(string $path = ''): array
+    {
+        return $this->kv()->list($path);
+    }
+
+    /**
+     * Delete the latest version, or the ones given. Undoable with kv()->undelete().
+     *
+     * @param  list<int>  $versions
+     */
+    public function delete(string $path, array $versions = []): void
+    {
+        $this->kv()->delete($path, $versions);
     }
 
     public function database(string $mount = 'database'): Database
@@ -96,14 +176,17 @@ class OpenBao
         return new Sys($this);
     }
 
+    /**
+     * The same client with another token. It does not log in again by itself: that belongs to the login.
+     */
     public function withToken(#[SensitiveParameter] ?string $token): static
     {
-        return new static($this->connector->withToken($token));
+        return (new static($this->connector->withToken($token)))->usingKvMount($this->kvMount);
     }
 
     public function withNamespace(?string $namespace): static
     {
-        return new static($this->connector->withNamespace($namespace));
+        return (new static($this->connector->withNamespace($namespace)))->usingKvMount($this->kvMount);
     }
 
     public function connector(): OpenBaoConnector

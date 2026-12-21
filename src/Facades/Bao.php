@@ -8,7 +8,13 @@ use LuchTech\OpenBao\Testing\FakeOpenBao;
 
 /**
  * @method static \LuchTech\OpenBao\OpenBao connection(?string $name = null)
- * @method static \LuchTech\OpenBao\Resources\KeyValue kv(string $mount = 'secret')
+ * @method static \LuchTech\OpenBao\Data\Secret get(string $path, ?int $version = null)
+ * @method static \LuchTech\OpenBao\Data\Secret|null find(string $path, ?int $version = null)
+ * @method static \LuchTech\OpenBao\Data\SecretVersion put(string $path, array<string, mixed> $values, ?int $cas = null)
+ * @method static \LuchTech\OpenBao\Data\SecretVersion patch(string $path, array<string, mixed> $values)
+ * @method static list<string> list(string $path = '')
+ * @method static void delete(string $path, list<int> $versions = [])
+ * @method static \LuchTech\OpenBao\Resources\KeyValue kv(?string $mount = null)
  * @method static \LuchTech\OpenBao\Resources\Database database(string $mount = 'database')
  * @method static \LuchTech\OpenBao\Resources\Transit transit(string $mount = 'transit')
  * @method static \LuchTech\OpenBao\Resources\Sys sys()

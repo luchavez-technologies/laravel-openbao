@@ -18,7 +18,7 @@
 **A fluent Laravel client for [OpenBao](https://openbao.org).** Read secrets with a facade. Give your database a password that rotates itself without taking the app down. Encrypt customer data with a key your server never sees. Test all of it with `Bao::fake()`.
 
 ```php
-Bao::kv()->get('shop/stripe')->get('secret');                 // a secret, not an .env line
+Bao::get('shop/stripe')->get('secret');                 // a secret, not an .env line
 'openbao' => ['role' => 'app'],                               // a database password that rotates itself
 'tax_id' => Encrypted::using('customers'),                    // a column only OpenBao can read
 ```
@@ -115,13 +115,13 @@ The token a customer pasted when they connected their Shopify store, or the OAut
 use LuchTech\OpenBao\Facades\Bao;
 
 // When they connect
-Bao::kv()->put("teams/{$team->id}/shopify", [
+Bao::put("teams/{$team->id}/shopify", [
     'access_token' => $request->input('access_token'),
     'shop' => $request->input('shop'),
 ]);
 
 // When a job syncs their orders
-$shopify = Bao::kv()->get("teams/{$team->id}/shopify");
+$shopify = Bao::get("teams/{$team->id}/shopify");
 Http::withToken($shopify->get('access_token'))->get(...);
 
 // When they disconnect
@@ -131,9 +131,9 @@ Bao::kv()->purge("teams/{$team->id}/shopify");
 Every write keeps the previous version, so a bad update is one call away from undone:
 
 ```php
-Bao::kv()->patch("teams/{$team->id}/shopify", ['access_token' => $new]);   // keeps 'shop'
-Bao::kv()->get("teams/{$team->id}/shopify", version: 1);                   // what it was before
-Bao::kv()->find("teams/{$team->id}/stripe");                               // null if never connected
+Bao::patch("teams/{$team->id}/shopify", ['access_token' => $new]);   // keeps 'shop'
+Bao::get("teams/{$team->id}/shopify", version: 1);                   // what it was before
+Bao::find("teams/{$team->id}/stripe");                               // null if never connected
 ```
 
 ### Tax IDs, bank accounts and other personal data, encrypted
@@ -187,7 +187,7 @@ use LuchTech\OpenBao\OpenBao;
 
 $bao = OpenBao::make('https://bao.example.com', token: $token);
 
-$bao->kv()->list('teams');                                // ['1/', '2/', ...]
+$bao->list('teams');                                // ['1/', '2/', ...]
 $bao->database()->staticCredentials('my-shop');           // ->username, ->password()
 $bao->transit()->encrypt('customers', '123-45-6789');
 $bao->sys()->health()->isReady();

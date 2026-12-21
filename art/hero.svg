@@ -45,7 +45,7 @@
     <circle cx="52" cy="26" r="7" fill="#fbbf24"/>
     <circle cx="76" cy="26" r="7" fill="#34d399"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22">
-      <text x="28" y="80"><tspan fill="#60a5fa">Bao</tspan><tspan fill="#94a3b8">::</tspan><tspan fill="#f8fafc">kv()</tspan><tspan fill="#94a3b8">-&gt;</tspan><tspan fill="#f8fafc">get(</tspan><tspan fill="#fbbf24">'shop/stripe'</tspan><tspan fill="#f8fafc">)</tspan></text>
+      <text x="28" y="80"><tspan fill="#60a5fa">Bao</tspan><tspan fill="#94a3b8">::</tspan><tspan fill="#f8fafc">get(</tspan><tspan fill="#fbbf24">'shop/stripe'</tspan><tspan fill="#f8fafc">)</tspan></text>
       <text x="560" y="80" fill="#64748b">// read a secret</text>
       <text x="28" y="116"><tspan fill="#fbbf24">'openbao'</tspan><tspan fill="#94a3b8"> =&gt; </tspan><tspan fill="#f8fafc">[</tspan><tspan fill="#fbbf24">'role'</tspan><tspan fill="#94a3b8"> =&gt; </tspan><tspan fill="#fbbf24">'shop'</tspan><tspan fill="#f8fafc">]</tspan></text>
       <text x="560" y="116" fill="#64748b">// config/database.php</text>

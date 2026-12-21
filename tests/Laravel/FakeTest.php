@@ -55,3 +55,18 @@ it('answers anything else with respond(), or says how to', function (): void {
 
     $bao->assertSent(SealStatus::class);
 });
+
+it('works through the shortcuts, and a configured default mount', function (): void {
+    $bao = Bao::fake(['secret' => ['shop/stripe' => ['secret' => 'sk']]]);
+
+    expect(Bao::get('shop/stripe')->get('secret'))->toBe('sk')
+        ->and(Bao::find('shop/none'))->toBeNull()
+        ->and(Bao::list('shop'))->toBe(['stripe']);
+
+    Bao::put('teams/1/shopify', ['access_token' => 'shpat']);
+    Bao::patch('teams/1/shopify', ['shop' => 'acme']);
+    Bao::delete('shop/stripe');
+
+    $bao->assertWritten('teams/1/shopify', fn (array $v): bool => ($v['shop'] ?? null) === 'acme');
+    $bao->assertDeleted('shop/stripe');
+});

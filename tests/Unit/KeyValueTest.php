@@ -144,3 +144,24 @@ it('sends the namespace header when a namespace is set', function (): void {
 
     expect(sentWith($mock)->headers()->get('X-Vault-Namespace'))->toBe('team-a');
 });
+
+it('reads and writes the default mount straight from the client', function (): void {
+    $bao = mockedBao([
+        MockResponse::make(['data' => ['version' => 1, 'created_time' => '', 'deletion_time' => '', 'destroyed' => false]]),
+        MockResponse::make(readSecretBody(['k' => 'v'])),
+    ], $mock);
+
+    $bao->put('shop/stripe', ['k' => 'v']);
+    expect(sentWith($mock)->getUrl())->toBe('https://bao.example.com/v1/secret/data/shop/stripe');
+
+    expect($bao->usingKvMount('team')->get('shop/stripe')->get('k'))->toBe('v')
+        ->and(sentWith($mock)->getUrl())->toBe('https://bao.example.com/v1/team/data/shop/stripe');
+});
+
+it('keeps the default mount when the token or namespace changes', function (): void {
+    $bao = mockedBao([MockResponse::make(readSecretBody(['k' => 'v']))], $mock);
+
+    $bao->usingKvMount('team')->withToken('other')->withNamespace('ns')->get('x');
+
+    expect(sentWith($mock)->getUrl())->toBe('https://bao.example.com/v1/team/data/x');
+});

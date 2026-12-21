@@ -53,7 +53,12 @@ class OpenBaoConnector extends Connector
 
     public function withNamespace(?string $namespace): static
     {
-        return new static($this->address, $this->tokenValue(), $namespace, $this->connectTimeout, $this->requestTimeout, $this->verify);
+        $connector = new static($this->address, $this->tokenValue(), $namespace, $this->connectTimeout, $this->requestTimeout, $this->verify);
+
+        // A test's mock client stays attached, as it does through withToken().
+        $mock = $this->getMockClient();
+
+        return $mock === null ? $connector : $connector->withMockClient($mock);
     }
 
     public function hasToken(): bool

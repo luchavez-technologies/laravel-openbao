@@ -12,6 +12,8 @@ use function Laravel\Prompts\confirm;
 
 class DatabaseRotateCommand extends Command
 {
+    use ReadsInput;
+
     protected $signature = 'bao:db:rotate
         {connection? : A connection in config/database.php with an \'openbao\' role (default: the default connection)}
         {--force : Rotate without asking}';
@@ -20,9 +22,7 @@ class DatabaseRotateCommand extends Command
 
     public function handle(OpenBaoManager $manager): int
     {
-        $name = $this->argument('connection');
-        $default = config('database.default');
-        $name = is_string($name) ? $name : (is_string($default) ? $default : 'default');
+        $name = $this->stringInput($this->argument('connection')) ?? $this->stringInput(config('database.default')) ?? 'default';
         $settings = config("database.connections.{$name}.openbao");
 
         if (! is_array($settings) || ! is_string($settings['role'] ?? null)) {

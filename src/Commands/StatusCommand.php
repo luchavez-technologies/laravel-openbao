@@ -10,14 +10,15 @@ use function Laravel\Prompts\table;
 
 class StatusCommand extends Command
 {
+    use ReadsInput;
+
     protected $signature = 'bao:status {connection? : A connection from config/openbao.php}';
 
     protected $description = 'Show the OpenBao server, and who this app is logged in as';
 
     public function handle(OpenBaoManager $manager): int
     {
-        $name = $this->argument('connection');
-        $name = is_string($name) ? $name : $manager->defaultConnection();
+        $name = $this->stringInput($this->argument('connection')) ?? $manager->defaultConnection();
         $auth = config("openbao.connections.{$name}.auth.driver", 'token');
 
         try {

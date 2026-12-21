@@ -13,6 +13,8 @@ use function Laravel\Prompts\text;
 
 class EnvPushCommand extends Command
 {
+    use ReadsInput;
+
     protected $signature = 'bao:env:push
         {keys?* : The .env variables to move, e.g. STRIPE_SECRET MAIL_PASSWORD}
         {--path= : Where to keep them in OpenBao (default: <app-name>/<environment>)}
@@ -42,7 +44,7 @@ class EnvPushCommand extends Command
             return self::FAILURE;
         }
 
-        $mount = (string) $this->option('mount');
+        $mount = $this->stringInput($this->option('mount')) ?? 'secret';
         $path = $this->path();
         $kv = $manager->connection()->kv($mount);
 
@@ -86,7 +88,7 @@ class EnvPushCommand extends Command
      */
     private function keys(array $values): ?array
     {
-        $keys = array_values($this->argument('keys'));
+        $keys = $this->stringsInput($this->argument('keys'));
 
         $movable = array_keys(array_filter($values, fn (string $value, string $key): bool => $value !== ''
             && ! str_starts_with($value, 'bao://') && ! $this->staysInEnv($key), ARRAY_FILTER_USE_BOTH));
@@ -127,8 +129,8 @@ class EnvPushCommand extends Command
 
     private function path(): string
     {
-        $path = $this->option('path');
-        if (is_string($path) && $path !== '') {
+        $path = $this->stringInput($this->option('path'));
+        if ($path !== null) {
             return trim($path, '/');
         }
 
@@ -136,14 +138,12 @@ class EnvPushCommand extends Command
         $default = Str::slug(is_string($name) && $name !== '' ? $name : 'laravel').'/'.$this->laravel->environment();
 
         return $this->input->isInteractive()
-            ? trim(text('Where in OpenBao?', default: $default, required: true, hint: 'A path in the '.$this->option('mount').'/ mount'), '/')
+            ? trim(text('Where in OpenBao?', default: $default, required: true, hint: 'A path in the '.($this->stringInput($this->option('mount')) ?? 'secret').'/ mount'), '/')
             : $default;
     }
 
     private function envFile(): EnvFile
     {
-        $file = $this->option('file');
-
-        return new EnvFile(is_string($file) && $file !== '' ? $file : $this->laravel->environmentFilePath());
+        return new EnvFile($this->stringInput($this->option('file')) ?? $this->laravel->environmentFilePath());
     }
 }

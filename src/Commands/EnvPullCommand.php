@@ -12,6 +12,8 @@ use function Laravel\Prompts\table;
 
 class EnvPullCommand extends Command
 {
+    use ReadsInput;
+
     protected $signature = 'bao:env:pull
         {keys?* : Only these variables (default: every bao:// reference in the file)}
         {--file= : The environment file (default: the app\'s .env)}
@@ -21,10 +23,9 @@ class EnvPullCommand extends Command
 
     public function handle(OpenBaoManager $manager): int
     {
-        $option = $this->option('file');
-        $file = new EnvFile(is_string($option) && $option !== '' ? $option : $this->laravel->environmentFilePath());
+        $file = new EnvFile($this->stringInput($this->option('file')) ?? $this->laravel->environmentFilePath());
 
-        $only = $this->argument('keys');
+        $only = $this->stringsInput($this->argument('keys'));
         $references = array_filter(
             $file->values(),
             fn (string $value, string $key): bool => str_starts_with($value, ConfigResolver::PREFIX) && ($only === [] || in_array($key, $only, true)),

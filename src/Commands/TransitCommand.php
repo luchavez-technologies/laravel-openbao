@@ -13,6 +13,8 @@ use LuchTech\OpenBao\Casts\Encrypted;
  */
 abstract class TransitCommand extends Command
 {
+    use ReadsInput;
+
     /**
      * The new stored value, or null to leave the row alone.
      */
@@ -32,7 +34,7 @@ abstract class TransitCommand extends Command
             return self::FAILURE;
         }
 
-        $chunk = max(1, (int) $this->option('chunk'));
+        $chunk = max(1, (int) ($this->stringInput($this->option('chunk')) ?? 200));
         $primaryKey = $model->getKeyName();
 
         foreach ($casts as $column => $cast) {
@@ -58,7 +60,7 @@ abstract class TransitCommand extends Command
 
     private function model(): ?Model
     {
-        $name = (string) $this->argument('model');
+        $name = $this->stringInput($this->argument('model')) ?? '';
         $class = class_exists($name) ? $name : 'App\\Models\\'.$name;
 
         if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
@@ -75,7 +77,7 @@ abstract class TransitCommand extends Command
      */
     private function encryptedColumns(Model $model): array
     {
-        $only = array_filter($this->option('column'), is_string(...));
+        $only = $this->stringsInput($this->option('column'));
         $columns = [];
 
         foreach ($model->getCasts() as $column => $cast) {

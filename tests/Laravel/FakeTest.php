@@ -70,3 +70,13 @@ it('works through the shortcuts, and a configured default mount', function (): v
     $bao->assertWritten('teams/1/shopify', fn (array $v): bool => ($v['shop'] ?? null) === 'acme');
     $bao->assertDeleted('shop/stripe');
 });
+
+it('answers request() with what respondTo() gave it, and records each call', function (): void {
+    $bao = Bao::fake()->respondTo('GET', '/v1/sys/policies/acl/app', ['data' => ['policy' => 'path "secret/*" {}']]);
+
+    expect(Bao::request('GET', 'sys/policies/acl/app'))->toBe(['data' => ['policy' => 'path "secret/*" {}']])
+        ->and(Bao::request('POST', 'sys/mounts/team', ['type' => 'kv']))->toBe([]);
+
+    $bao->assertRequested('GET', 'sys/policies/acl/app');
+    $bao->assertRequested('POST', '/v1/sys/mounts/team', fn (?array $body): bool => $body === ['type' => 'kv']);
+});

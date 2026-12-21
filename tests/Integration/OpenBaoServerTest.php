@@ -117,3 +117,17 @@ it('works inside a namespace', function (): void {
     expect($scoped->get('app/db')->get('password'))->toBe('in-namespace')
         ->and(realBao()->kv('kv')->find('app/db'))->toBeNull();
 });
+
+it('manages a mount through request(), for endpoints without a method of their own', function (): void {
+    $bao = engineBao();
+    $bao->request('DELETE', 'sys/mounts/ci-raw');
+
+    expect($bao->request('POST', '/v1/sys/mounts/ci-raw', ['type' => 'kv', 'options' => ['version' => '2']]))->toBe([])
+        ->and($bao->request('GET', 'sys/mounts')['data']['ci-raw/']['type'] ?? null)->toBe('kv');
+
+    $bao->kv('ci-raw')->put('a', ['k' => 'v']);
+    expect($bao->kv('ci-raw')->get('a')->get('k'))->toBe('v');
+
+    $bao->request('DELETE', 'sys/mounts/ci-raw');
+    expect($bao->request('GET', 'sys/mounts')['data'])->not->toHaveKey('ci-raw/');
+});

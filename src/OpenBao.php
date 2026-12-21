@@ -13,6 +13,8 @@ use LuchTech\OpenBao\Exceptions\OpenBaoException;
 use LuchTech\OpenBao\Exceptions\PermissionDeniedException;
 use LuchTech\OpenBao\Http\OpenBaoConnector;
 use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
+use LuchTech\OpenBao\Http\Requests\Raw\RawBodyRequest;
+use LuchTech\OpenBao\Http\Requests\Raw\RawRequest;
 use LuchTech\OpenBao\Resources\Database;
 use LuchTech\OpenBao\Resources\KeyValue;
 use LuchTech\OpenBao\Resources\Sys;
@@ -174,6 +176,19 @@ class OpenBao
     public function sys(): Sys
     {
         return new Sys($this);
+    }
+
+    /**
+     * Calls any endpoint, for the ones this client has no method for yet: mounts, policies, auth roles and
+     * the like. The path is relative to /v1. Returns the decoded JSON, or [] when OpenBao answers with no
+     * content. Failures throw the same exceptions as every other call.
+     *
+     * @param  array<array-key, mixed>|null  $body  null sends no body; [] sends {}
+     * @return array<array-key, mixed>
+     */
+    public function request(string $method, string $path, #[SensitiveParameter] ?array $body = null): array
+    {
+        return $this->send($body === null ? new RawRequest($method, $path) : new RawBodyRequest($method, $path, $body))->all();
     }
 
     /**

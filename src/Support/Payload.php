@@ -20,6 +20,14 @@ final class Payload
         return new self(is_array($data) ? $data : []);
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
+    public function all(): array
+    {
+        return $this->data;
+    }
+
     public function child(string $key): self
     {
         return self::of($this->data[$key] ?? null);

@@ -1,6 +1,6 @@
 ---
 title: Testing your app
-sidebar_position: 9
+sidebar_position: 10
 ---
 
 # Testing your app
@@ -46,6 +46,18 @@ $bao->assertNothingSent();
 ```
 
 Each takes a `mount:` argument when it isn't `secret`.
+
+## Calls made with `request()`
+
+```php
+$bao = Bao::fake()->respondTo('GET', 'sys/policies/acl/app', ['data' => ['policy' => '...']]);
+
+// ... code under test calls Bao::request() ...
+
+$bao->assertRequested('POST', 'sys/mounts/team', fn (?array $body) => $body['type'] === 'kv');
+```
+
+Without an answer from `respondTo()`, `request()` gets `[]`.
 
 ## Anything the fake doesn't cover
 

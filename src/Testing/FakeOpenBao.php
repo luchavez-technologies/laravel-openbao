@@ -21,6 +21,8 @@ use LuchTech\OpenBao\Http\Requests\KeyValue\ReadSecret;
 use LuchTech\OpenBao\Http\Requests\KeyValue\UndeleteVersions;
 use LuchTech\OpenBao\Http\Requests\KeyValue\WriteSecret;
 use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
+use LuchTech\OpenBao\Http\Requests\Raw\RawBodyRequest;
+use LuchTech\OpenBao\Http\Requests\Raw\RawRequest;
 use LuchTech\OpenBao\Http\Requests\Sys\Health;
 use LuchTech\OpenBao\Http\Requests\Sys\RenewLease;
 use LuchTech\OpenBao\Http\Requests\Sys\RevokeLease;
@@ -69,6 +71,9 @@ class FakeOpenBao extends OpenBao
     /** @var array<class-string<OpenBaoRequest>, Closure(OpenBaoRequest): array<string, mixed>> */
     private array $responders = [];
 
+    /** @var array<string, array<array-key, mixed>> "METHOD path" => answer, for request() */
+    private array $rawAnswers = [];
+
     /**
      * @param  array<string, array<string, array<string, mixed>>>  $secrets  mount => path => values
      */
@@ -111,6 +116,36 @@ class FakeOpenBao extends OpenBao
         $this->responders[$request] = $responder;
 
         return $this;
+    }
+
+    /**
+     * What request($method, $path) answers. Without one, it answers [] (no content).
+     *
+     * @param  array<array-key, mixed>  $payload
+     */
+    public function respondTo(string $method, string $path, array $payload): static
+    {
+        $this->rawAnswers[self::rawKey($method, $path)] = $payload;
+
+        return $this;
+    }
+
+    /**
+     * @param  (Closure(array<array-key, mixed>|null): bool)|null  $check  receives the body, null when none was sent
+     */
+    public function assertRequested(string $method, string $path, ?Closure $check = null): void
+    {
+        $key = self::rawKey($method, $path);
+        $matches = array_filter($this->sent, fn (OpenBaoRequest $r): bool => $r instanceof RawRequest
+            && strtoupper($r->getMethod()->value).' '.$r->path === $key
+            && ($check === null || $check($r instanceof RawBodyRequest ? $r->payload() : null)));
+
+        PHPUnit::assertNotEmpty($matches, "Expected a request to {$key}.");
+    }
+
+    private static function rawKey(string $method, string $path): string
+    {
+        return strtoupper($method).' '.(new RawRequest($method, $path))->path;
     }
 
     public function withToken(?string $token): static
@@ -167,6 +202,7 @@ class FakeOpenBao extends OpenBao
             $request instanceof RevokeLease => $this->revokeLease($request),
             $request instanceof LookupSelf => ['data' => ['display_name' => 'fake', 'policies' => ['default'], 'ttl' => 0, 'renewable' => false, 'expire_time' => null]],
             $request instanceof Health => ['initialized' => true, 'sealed' => false, 'standby' => false, 'version' => 'fake'],
+            $request instanceof RawRequest => $this->rawAnswers[strtoupper($request->getMethod()->value).' '.$request->path] ?? [],
             $request instanceof SealStatus => ['type' => 'shamir', 'initialized' => true, 'sealed' => false, 't' => 1, 'n' => 1, 'progress' => 0, 'version' => 'fake'],
             default => throw new LogicException('FakeOpenBao has no answer for '.$request::class.'. Give it one with ->respond('.class_basename($request).'::class, [...]).'),
         });

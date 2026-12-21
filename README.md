@@ -18,9 +18,14 @@
 **A fluent Laravel client for [OpenBao](https://openbao.org).** Read secrets with a facade. Give your database a password that rotates itself without taking the app down. Encrypt customer data with a key your server never sees. Test all of it with `Bao::fake()`.
 
 ```php
-Bao::get('shop/stripe')->get('secret');                 // a secret, not an .env line
-'openbao' => ['role' => 'app'],                               // a database password that rotates itself
-'tax_id' => Encrypted::using('customers'),                    // a column only OpenBao can read
+// A secret, not an .env line
+Bao::get('shop/stripe')->get('secret');
+
+// A database password that rotates itself (config/database.php)
+'openbao' => ['role' => 'app'],
+
+// A column only OpenBao can read (a model's casts)
+'tax_id' => Encrypted::using('customers'),
 ```
 
 > [!NOTE]

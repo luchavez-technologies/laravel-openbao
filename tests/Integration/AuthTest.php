@@ -1,16 +1,9 @@
 <?php
 
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use LuchTech\OpenBao\Exceptions\AuthenticationException;
 use LuchTech\OpenBao\Facades\Bao;
 use LuchTech\OpenBao\Laravel\OpenBaoManager;
-
-function rootApi(): PendingRequest
-{
-    return Http::baseUrl(rtrim((string) getenv('OPENBAO_ADDR'), '/').'/v1')
-        ->withHeaders(['X-Vault-Token' => (string) getenv('OPENBAO_TOKEN')]);
-}
 
 /**
  * Enable an auth method once per server, with a policy that may read and write secret/ci/*.

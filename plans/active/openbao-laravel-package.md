@@ -232,7 +232,19 @@ Bao::assertRead('myapp/stripe');
   - **Deferred:**
     - transit `datakey` and batch calls, until someone asks;
     - admin calls (mounts, auth methods, policies, database config, init/unseal), until Phase 5, when switching the LaraKube CLI shows exactly which ones it needs. Real setup is mostly done by operators, and app code shouldn't hold those powers.
-- [ ] Phase 4
+- [x] Phase 4: rotation-safe database passwords and `bao://` config (2026-12-21)
+  - **Database connection:**
+    - a connection with an `'openbao' => ['role' => ...]` key gets its username and password from the role when it connects (`DB::extend` per connection, with a lazy PDO resolver), static or `'dynamic' => true`;
+    - the credentials are cached, encrypted, until `refresh_before` seconds before the next rotation (the static role's `ttl`) or the end of the lease;
+    - when the database refuses them (Postgres 28P01, MySQL 1045, SQL Server "Login failed"), it fetches fresh credentials once and reconnects.
+    - **Proof:** an integration test on real Postgres rotates the password behind the app's back, then reconnects. With the retry removed, the same test fails with "password authentication failed for user", the exact incident LaraKube hit in production.
+    - **Not supported yet:** read/write split connections (refused with a clear message). `schema:dump` won't see the credentials, because the config holds none.
+  - **`bao://` config:**
+    - opt-in (`OPENBAO_RESOLVE_CONFIG`); `bao://<mount>/<path>#<key>`, each secret read once and cached encrypted for `ttl` seconds;
+    - a missing key names the config key;
+    - **Decided:** under `config:cache` and `optimize`, the references are left as they are, so the cache file holds no secret and they're resolved at runtime. No warning needed.
+  - **Shared code:** login tokens and credentials now share one encrypted cache (`config/openbao.php` `cache`, which replaces `token_cache`; not released yet, so nothing breaks).
+  - **Tests:** 67 unit and Laravel tests; 15 integration tests on 2.7.4 and 2.6.6.
 - [ ] Phase 5
 
 ### CI/CD (2026-12-21)

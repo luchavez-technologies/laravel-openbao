@@ -50,12 +50,25 @@ return [
 
     ],
 
-    'token_cache' => [
+    /*
+    | Login tokens, database credentials and bao:// values are cached here, encrypted with the app key.
+    */
+    'cache' => [
         // A cache store from config/cache.php. Null: the default store.
         'store' => env('OPENBAO_CACHE_STORE'),
-        'prefix' => 'openbao:token',
-        // Log in again this many seconds before a token expires.
+        'prefix' => 'openbao',
+        // Log in again, or fetch credentials again, this many seconds before they expire.
         'refresh_before' => 60,
+    ],
+
+    /*
+    | Replace "bao://<mount>/<path>#<key>" strings anywhere in config with that key-value secret,
+    | each time the app boots (cached for 'ttl' seconds). Under config:cache and optimize the
+    | references are kept as they are, so secrets are never written to bootstrap/cache.
+    */
+    'resolve_config' => [
+        'enabled' => (bool) env('OPENBAO_RESOLVE_CONFIG', false),
+        'ttl' => (int) env('OPENBAO_RESOLVE_CONFIG_TTL', 300),
     ],
 
 ];

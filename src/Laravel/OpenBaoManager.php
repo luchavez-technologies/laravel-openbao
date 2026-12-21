@@ -112,6 +112,31 @@ class OpenBaoManager
             ->refreshTokenUsing(fn (): string => $cache->fresh($key, fn () => $method->login($client)));
     }
 
+    /**
+     * @internal
+     */
+    public function encryptedCache(string $area): EncryptedCache
+    {
+        $store = $this->config->get('openbao.cache.store');
+        $prefix = $this->config->get('openbao.cache.prefix', 'openbao');
+
+        return new EncryptedCache(
+            ($this->cache)()->store(is_string($store) ? $store : null),
+            ($this->encrypter)(),
+            (is_string($prefix) ? $prefix : 'openbao').':'.$area,
+        );
+    }
+
+    /**
+     * @internal
+     */
+    public function refreshBefore(): int
+    {
+        $seconds = $this->config->get('openbao.cache.refresh_before', 60);
+
+        return is_numeric($seconds) ? (int) $seconds : 60;
+    }
+
     private function authMethod(string $name): AuthMethod
     {
         $auth = $this->settings($name)['auth'] ?? [];
@@ -148,16 +173,7 @@ class OpenBaoManager
 
     private function tokenCache(): TokenCache
     {
-        $store = $this->config->get('openbao.token_cache.store');
-        $prefix = $this->config->get('openbao.token_cache.prefix', 'openbao:token');
-        $refreshBefore = $this->config->get('openbao.token_cache.refresh_before', 60);
-
-        return new TokenCache(
-            ($this->cache)()->store(is_string($store) ? $store : null),
-            ($this->encrypter)(),
-            is_string($prefix) ? $prefix : 'openbao:token',
-            is_numeric($refreshBefore) ? (int) $refreshBefore : 60,
-        );
+        return new TokenCache($this->encryptedCache('token'), $this->refreshBefore());
     }
 
     /**

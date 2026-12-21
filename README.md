@@ -62,6 +62,35 @@ protected function casts(): array
 }
 ```
 
+### Database passwords that rotate without downtime
+
+Point a connection at an OpenBao static role. The app asks OpenBao for the username and password when it connects, and caches them until shortly before the next rotation. If the database refuses them anyway (someone rotated early), it fetches fresh ones and connects again, instead of failing until a restart.
+
+```php
+// config/database.php
+'pgsql' => [
+    'driver' => 'pgsql',
+    'host' => env('DB_HOST'),
+    'database' => env('DB_DATABASE'),
+    'openbao' => ['role' => 'app'],   // mount, connection and 'dynamic' => true are optional
+],
+```
+
+Connections already open keep working: Postgres and MySQL check the password only when connecting.
+
+### Secrets in config, without writing them to disk
+
+```dotenv
+OPENBAO_RESOLVE_CONFIG=true
+```
+
+```php
+// config/services.php
+'stripe' => ['secret' => 'bao://secret/myapp/stripe#secret'],
+```
+
+References are replaced when the app boots (each secret read once, then cached encrypted for 5 minutes). `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
+
 In tests, swap in an in-memory OpenBao that behaves like the real one:
 
 ```php

@@ -41,6 +41,7 @@ $bao->assertNotWritten('shop/stripe');
 $bao->assertNothingWritten();
 $bao->assertDeleted('teams/1/shopify');
 $bao->assertSent(Encrypt::class, fn (Encrypt $request) => $request->key === 'customers');
+$bao->assertNotSent(Encrypt::class);
 $bao->assertNothingSent();
 ```
 

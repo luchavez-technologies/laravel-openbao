@@ -50,6 +50,22 @@ it('connects with credentials from OpenBao', function (): void {
     expect(DB::connection('bao-sqlite')->select('select 1 as one')[0]->one)->toBe(1);
 });
 
+it('connects as usual once the openbao key is removed at runtime', function (): void {
+    $bao = Bao::fake()->withDatabaseRole('app', 'app_user', 'pw');
+    config()->set('database.connections.bao-off', ['driver' => 'sqlite', 'database' => ':memory:', 'openbao' => ['role' => 'app']]);
+    app()->forgetInstance('db');
+    DB::clearResolvedInstances();
+    DB::connection('bao-off')->select('select 1');
+    $bao->assertSent(ReadStaticCredentials::class);
+
+    $after = Bao::fake();
+    config()->set('database.connections.bao-off.openbao', null);
+    DB::purge('bao-off');
+
+    expect(DB::connection('bao-off')->select('select 1 as one')[0]->one)->toBe(1);
+    $after->assertNotSent(ReadStaticCredentials::class);
+});
+
 it('refuses read/write connections for now', function (): void {
     Bao::fake();
     config()->set('database.connections.bao-rw', ['driver' => 'sqlite', 'database' => ':memory:', 'read' => [], 'openbao' => ['role' => 'app']]);

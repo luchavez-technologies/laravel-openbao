@@ -230,6 +230,16 @@ class FakeOpenBao extends OpenBao
         PHPUnit::assertNotEmpty($matches, "Expected a {$request} to be sent.");
     }
 
+    /**
+     * @param  class-string<OpenBaoRequest>  $request
+     * @param  (Closure(OpenBaoRequest): bool)|null  $check
+     */
+    public function assertNotSent(string $request, ?Closure $check = null): void
+    {
+        $matches = array_filter($this->sent, fn (OpenBaoRequest $r): bool => $r instanceof $request && ($check === null || $check($r)));
+        PHPUnit::assertEmpty($matches, "Expected no {$request} to be sent.");
+    }
+
     public function assertNothingSent(): void
     {
         PHPUnit::assertSame([], $this->sent, 'Expected no requests to OpenBao.');

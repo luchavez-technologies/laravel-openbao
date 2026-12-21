@@ -61,7 +61,10 @@ class OpenBaoServiceProvider extends PackageServiceProvider
             $connections = $config->get('database.connections');
             foreach (is_array($connections) ? $connections : [] as $name => $connection) {
                 if (is_array($connection) && is_array($connection['openbao'] ?? null)) {
-                    $db->extend((string) $name, fn (array $settings, string $name): Connection => $this->databaseConnection($settings, $name));
+                    // Settings are read again on each connect: one whose 'openbao' key is gone connects as usual.
+                    $db->extend((string) $name, fn (array $settings, string $name): Connection => is_array($settings['openbao'] ?? null)
+                        ? $this->databaseConnection($settings, $name)
+                        : $this->app->make('db.factory')->make($settings, $name));
                 }
             }
         });

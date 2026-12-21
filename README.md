@@ -91,6 +91,19 @@ OPENBAO_RESOLVE_CONFIG=true
 
 References are replaced when the app boots (each secret read once, then cached encrypted for 5 minutes). `config:cache` and `optimize` keep the references as they are, so `bootstrap/cache/config.php` never holds a secret.
 
+### Artisan commands
+
+| Command | What it does |
+| --- | --- |
+| `bao:status` | The server, its seal state and version, and who the app is logged in as (warns about a root token). |
+| `bao:check` | Every `bao://` reference resolves and every OpenBao database connection connects. Exits non-zero, so it can gate a deploy. |
+| `bao:env:push STRIPE_SECRET MAIL_PASSWORD` | Moves `.env` values into OpenBao and leaves `bao://` references in their place. Refuses `APP_KEY` and `OPENBAO_*`, which the app needs to reach OpenBao. |
+| `bao:env:pull` | The reverse: puts the real values back into `.env` (asks first, because they're written as plain text). |
+| `bao:db:rotate` | Rotates a connection's database password now, then proves the app reconnects. |
+| `bao:transit:encrypt Customer` | Encrypts the existing plain-text values of a model's `Encrypted` columns. |
+| `bao:transit:rewrap Customer` | Re-encrypts them with the newest key version after you rotate the key. |
+| `bao:cache:clear` | Forgets cached logins, database credentials and config values. |
+
 In tests, swap in an in-memory OpenBao that behaves like the real one:
 
 ```php

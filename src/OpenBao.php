@@ -13,6 +13,7 @@ use LuchTech\OpenBao\Http\Requests\OpenBaoRequest;
 use LuchTech\OpenBao\Resources\Database;
 use LuchTech\OpenBao\Resources\KeyValue;
 use LuchTech\OpenBao\Resources\Sys;
+use LuchTech\OpenBao\Resources\Token;
 use LuchTech\OpenBao\Resources\Transit;
 use LuchTech\OpenBao\Support\Payload;
 use Saloon\Exceptions\Request\FatalRequestException;
@@ -83,6 +84,11 @@ class OpenBao
     public function transit(string $mount = 'transit'): Transit
     {
         return new Transit($this, $mount);
+    }
+
+    public function token(): Token
+    {
+        return new Token($this);
     }
 
     public function sys(): Sys

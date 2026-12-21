@@ -12,6 +12,7 @@ use LuchTech\OpenBao\Testing\FakeOpenBao;
  * @method static \LuchTech\OpenBao\Resources\Database database(string $mount = 'database')
  * @method static \LuchTech\OpenBao\Resources\Transit transit(string $mount = 'transit')
  * @method static \LuchTech\OpenBao\Resources\Sys sys()
+ * @method static \LuchTech\OpenBao\Resources\Token token()
  * @method static void purge(?string $name = null)
  *
  * @see OpenBaoManager

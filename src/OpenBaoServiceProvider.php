@@ -24,7 +24,17 @@ class OpenBaoServiceProvider extends PackageServiceProvider
     {
         $package
             ->name('laravel-openbao')
-            ->hasConfigFile('openbao');
+            ->hasConfigFile('openbao')
+            ->hasCommands([
+                Commands\StatusCommand::class,
+                Commands\CheckCommand::class,
+                Commands\EnvPushCommand::class,
+                Commands\EnvPullCommand::class,
+                Commands\DatabaseRotateCommand::class,
+                Commands\TransitEncryptCommand::class,
+                Commands\TransitRewrapCommand::class,
+                Commands\CacheClearCommand::class,
+            ]);
     }
 
     public function packageRegistered(): void

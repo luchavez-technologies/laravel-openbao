@@ -6,6 +6,7 @@ use Closure;
 use LogicException;
 use LuchTech\OpenBao\Exceptions\ErrorMapper;
 use LuchTech\OpenBao\Http\OpenBaoConnector;
+use LuchTech\OpenBao\Http\Requests\Auth\LookupSelf;
 use LuchTech\OpenBao\Http\Requests\Database\GenerateCredentials;
 use LuchTech\OpenBao\Http\Requests\Database\ReadStaticCredentials;
 use LuchTech\OpenBao\Http\Requests\Database\RotateStaticRole;
@@ -154,6 +155,7 @@ class FakeOpenBao extends OpenBao
             $request instanceof GenerateCredentials => $this->dynamicCredentials($request),
             $request instanceof RenewLease => $this->renewLease($request),
             $request instanceof RevokeLease => $this->revokeLease($request),
+            $request instanceof LookupSelf => ['data' => ['display_name' => 'fake', 'policies' => ['default'], 'ttl' => 0, 'renewable' => false, 'expire_time' => null]],
             $request instanceof Health => ['initialized' => true, 'sealed' => false, 'standby' => false, 'version' => 'fake'],
             $request instanceof SealStatus => ['type' => 'shamir', 'initialized' => true, 'sealed' => false, 't' => 1, 'n' => 1, 'progress' => 0, 'version' => 'fake'],
             default => throw new LogicException('FakeOpenBao has no answer for '.$request::class.'. Give it one with ->respond('.class_basename($request).'::class, [...]).'),

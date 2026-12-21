@@ -245,6 +245,17 @@ Bao::assertRead('myapp/stripe');
     - **Decided:** under `config:cache` and `optimize`, the references are left as they are, so the cache file holds no secret and they're resolved at runtime. No warning needed.
   - **Shared code:** login tokens and credentials now share one encrypted cache (`config/openbao.php` `cache`, which replaces `token_cache`; not released yet, so nothing breaks).
   - **Tests:** 67 unit and Laravel tests; 15 integration tests on 2.7.4 and 2.6.6.
+- [x] Artisan commands (2026-12-21, James's idea)
+  - **Commands:** `bao:status`, `bao:check` (deploy gate), `bao:env:push`/`bao:env:pull` (move `.env` values to OpenBao and back), `bao:db:rotate`, `bao:transit:encrypt`/`bao:transit:rewrap`, `bao:cache:clear`.
+  - **`.env` editing (`Support\EnvFile`):**
+    - our own, because `Env::writeVariables` is missing in early Laravel 12 and can't round-trip quoted values;
+    - it reads through phpdotenv, so values come out exactly as Laravel sees them;
+    - it changes only the target line, and refuses values that span several lines.
+  - **Refusals:**
+    - `bao:env:push` refuses `APP_KEY`, `APP_PREVIOUS_KEYS` and `OPENBAO_*` (needed to reach OpenBao and to decrypt the cache);
+    - it refuses to leave references unless `resolve_config` is on (`--keep` only copies).
+  - **Cache:** it gets a generation counter so `bao:cache:clear` can drop everything under hashed keys.
+  - **Kubernetes question (James):** the package doesn't need Kubernetes or Stakater Reloader. It reads OpenBao at runtime, so no copied Secret goes stale. LaraKube clusters keep Reloader for apps and tools that read env vars.
 - [ ] Phase 5
 
 ### CI/CD (2026-12-21)

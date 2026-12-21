@@ -14,6 +14,13 @@ final class ConfigResolver
 {
     public const PREFIX = 'bao://';
 
+    /**
+     * Config key => reference, for every reference replaced so far in this process.
+     *
+     * @var array<string, string>
+     */
+    private static array $resolved = [];
+
     public function __construct(private readonly OpenBaoManager $bao) {}
 
     /**
@@ -22,7 +29,7 @@ final class ConfigResolver
     public function resolve(Config $config, int $ttl = 300): int
     {
         $references = [];
-        $this->collect($config->all(), '', $references);
+        self::collect($config->all(), '', $references);
         if ($references === []) {
             return 0;
         }
@@ -30,7 +37,7 @@ final class ConfigResolver
         $secrets = [];
         foreach (array_unique($references) as $dotted => $reference) {
             [$mount, $path, $key] = self::parse($reference);
-            $secrets[$mount.'/'.$path] ??= $this->read($mount, $path, $ttl);
+            $secrets[$mount.'/'.$path] ??= $this->readCached($mount, $path, $ttl);
 
             if (! array_key_exists($key, $secrets[$mount.'/'.$path])) {
                 throw new RuntimeException("Config '{$dotted}' points at {$reference}, but that secret has no key '{$key}'.");
@@ -40,9 +47,38 @@ final class ConfigResolver
         foreach ($references as $dotted => $reference) {
             [$mount, $path, $key] = self::parse($reference);
             $config->set($dotted, $secrets[$mount.'/'.$path][$key]);
+            self::$resolved[$dotted] = $reference;
         }
 
         return count($references);
+    }
+
+    /**
+     * Every reference still in config, and every one already replaced.
+     *
+     * @return array<string, string> config key => reference
+     */
+    public static function references(Config $config): array
+    {
+        $found = [];
+        self::collect($config->all(), '', $found);
+
+        return self::$resolved + $found;
+    }
+
+    /**
+     * Read one reference, uncached.
+     */
+    public function read(string $reference): mixed
+    {
+        [$mount, $path, $key] = self::parse($reference);
+        $secret = $this->bao->kv($mount)->get($path);
+
+        if (! $secret->has($key)) {
+            throw new RuntimeException("{$reference}: that secret has no key '{$key}'.");
+        }
+
+        return $secret->get($key);
     }
 
     /**
@@ -71,12 +107,12 @@ final class ConfigResolver
      * @param  array<array-key, mixed>  $values
      * @param  array<string, string>  $found
      */
-    private function collect(array $values, string $prefix, array &$found): void
+    private static function collect(array $values, string $prefix, array &$found): void
     {
         foreach ($values as $key => $value) {
             $dotted = $prefix.$key;
             if (is_array($value)) {
-                $this->collect($value, $dotted.'.', $found);
+                self::collect($value, $dotted.'.', $found);
             } elseif (is_string($value) && str_starts_with($value, self::PREFIX)) {
                 $found[$dotted] = $value;
             }
@@ -86,7 +122,7 @@ final class ConfigResolver
     /**
      * @return array<string, mixed>
      */
-    private function read(string $mount, string $path, int $ttl): array
+    private function readCached(string $mount, string $path, int $ttl): array
     {
         $cache = $this->bao->encryptedCache('config');
         $key = $this->bao->defaultConnection().'|'.$mount.'/'.$path;

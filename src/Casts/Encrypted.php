@@ -28,6 +28,34 @@ final class Encrypted implements CastsAttributes
     ) {}
 
     /**
+     * The cast for a model attribute's cast string, or null when it is not this cast.
+     */
+    public static function fromCastString(string $cast): ?self
+    {
+        [$class, $arguments] = array_pad(explode(':', $cast, 2), 2, '');
+        if ($class !== self::class || $arguments === '') {
+            return null;
+        }
+
+        $parts = explode(',', $arguments);
+
+        return new self($parts[0], $parts[1] ?? 'transit', $parts[2] ?? null);
+    }
+
+    public function key(): string
+    {
+        return $this->key;
+    }
+
+    /**
+     * @internal
+     */
+    public function transit(): Transit
+    {
+        return app(OpenBaoManager::class)->connection($this->connection)->transit($this->mount);
+    }
+
+    /**
      * The cast string for a key, mount and connection.
      */
     public static function using(string $key, string $mount = 'transit', ?string $connection = null): string
@@ -59,10 +87,5 @@ final class Encrypted implements CastsAttributes
         }
 
         return $this->transit()->encrypt($this->key, (string) $value);
-    }
-
-    private function transit(): Transit
-    {
-        return app(OpenBaoManager::class)->connection($this->connection)->transit($this->mount);
     }
 }

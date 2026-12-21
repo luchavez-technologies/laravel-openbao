@@ -63,8 +63,23 @@ final class EncryptedCache
         $this->cache->forget($this->key($key));
     }
 
+    /**
+     * Make every entry under this prefix unreachable at once (each expires on its own later).
+     */
+    public function flush(): void
+    {
+        $this->cache->forever($this->prefix.':generation', $this->generation() + 1);
+    }
+
+    private function generation(): int
+    {
+        $generation = $this->cache->get($this->prefix.':generation', 0);
+
+        return is_int($generation) ? $generation : 0;
+    }
+
     private function key(string $key): string
     {
-        return $this->prefix.':'.hash('sha256', $key);
+        return $this->prefix.':'.$this->generation().':'.hash('sha256', $key);
     }
 }

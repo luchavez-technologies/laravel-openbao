@@ -3,9 +3,8 @@
 namespace LuchTech\OpenBao\Http\Requests\Raw;
 
 use Saloon\Contracts\Body\HasBody;
-use Saloon\Traits\Body\HasStringBody;
+use Saloon\Traits\Body\HasJsonBody;
 use SensitiveParameter;
-use stdClass;
 
 /**
  * Any endpoint, with a JSON body. An empty body goes as {}: OpenBao rejects [].
@@ -14,7 +13,7 @@ use stdClass;
  */
 class RawBodyRequest extends RawRequest implements HasBody
 {
-    use HasStringBody;
+    use HasJsonBody;
 
     /**
      * @param  array<array-key, mixed>  $payload
@@ -22,6 +21,10 @@ class RawBodyRequest extends RawRequest implements HasBody
     public function __construct(string $method, string $path, #[SensitiveParameter] private readonly array $payload)
     {
         parent::__construct($method, $path);
+
+        if ($payload === []) {
+            $this->body()->setJsonFlags(JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT);
+        }
     }
 
     /**
@@ -34,16 +37,11 @@ class RawBodyRequest extends RawRequest implements HasBody
         return $this->payload;
     }
 
-    protected function defaultBody(): string
-    {
-        return (string) json_encode($this->payload === [] ? new stdClass : $this->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    }
-
     /**
-     * @return array<string, string>
+     * @return array<array-key, mixed>
      */
-    protected function defaultHeaders(): array
+    protected function defaultBody(): array
     {
-        return ['Content-Type' => 'application/json'];
+        return $this->payload;
     }
 }

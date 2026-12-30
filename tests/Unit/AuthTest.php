@@ -52,7 +52,7 @@ it('reads the token again after Kubernetes swaps it for a new one', function ():
     expect(sentWith($mock)->body()?->all())->toBe(['role' => 'web', 'jwt' => 'jwt-two']);
 
     exec("rm -rf {$quoted}");
-});
+})->skipOnWindows();
 
 it('logs in from Kubernetes by reading the ServiceAccount token file each time', function (): void {
     $file = (string) tempnam(sys_get_temp_dir(), 'bao-jwt-');

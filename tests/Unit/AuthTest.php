@@ -33,6 +33,27 @@ it('logs in with userpass at the user path, on a custom mount', function (): voi
         ->and(sentWith($mock)->body()?->all())->toBe(['password' => 'pw']);
 });
 
+it('reads the token again after Kubernetes swaps it for a new one', function (): void {
+    // Kubernetes keeps the token behind two links, token -> ..data/token and ..data -> a dated folder.
+    // To renew it, it points ..data at a new folder and deletes the old one. That happens outside this
+    // process, so it is done through the shell here: PHP forgets a path it changes itself.
+    $dir = sys_get_temp_dir().'/bao-sa-'.bin2hex(random_bytes(4));
+    $quoted = escapeshellarg($dir);
+    exec("mkdir -p {$quoted}/..first && printf jwt-one > {$quoted}/..first/token && ln -s ..first {$quoted}/..data && ln -s ..data/token {$quoted}/token");
+    $bao = mockedBao([Login::class => loginResponse()], $mock);
+    $auth = new KubernetesAuth('web', jwtPath: "{$dir}/token");
+
+    $auth->login($bao);
+    expect(sentWith($mock)->body()?->all())->toBe(['role' => 'web', 'jwt' => 'jwt-one']);
+
+    exec("mkdir {$quoted}/..second && printf jwt-two > {$quoted}/..second/token && ln -sfn ..second {$quoted}/..data && rm -rf {$quoted}/..first");
+
+    $auth->login($bao);
+    expect(sentWith($mock)->body()?->all())->toBe(['role' => 'web', 'jwt' => 'jwt-two']);
+
+    exec("rm -rf {$quoted}");
+});
+
 it('logs in from Kubernetes by reading the ServiceAccount token file each time', function (): void {
     $file = (string) tempnam(sys_get_temp_dir(), 'bao-jwt-');
     file_put_contents($file, "jwt-one\n");

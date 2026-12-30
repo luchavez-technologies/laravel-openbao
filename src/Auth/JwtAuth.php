@@ -50,6 +50,10 @@ class JwtAuth implements AuthMethod
         }
 
         $path = $this->jwtPath;
+
+        // Kubernetes renews this file by pointing a link at a new folder and deleting the old one. PHP
+        // remembers where a path led, so a long-running worker would keep looking in the deleted folder.
+        clearstatcache(true);
         $contents = $path !== null && is_readable($path) ? trim((string) file_get_contents($path)) : '';
 
         if ($contents === '') {

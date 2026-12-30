@@ -2,6 +2,12 @@
 
 All notable changes to `laravel-openbao` will be documented in this file.
 
+## v0.2.1 - 2026-12-30
+
+**Fixed**
+
+- Kubernetes login no longer fails with `No JWT to log in to OpenBao with` for a few minutes after the ServiceAccount token is renewed. Kubernetes renews the token by pointing a link at a new folder and deleting the old one; a long-running worker (Horizon, Octane, a queue worker) kept looking in the deleted folder until PHP's path cache expired (`realpath_cache_ttl`). The token file is now read fresh on every login. Found on LaraKube Cloud's own workers.
+
 ## v0.2.0 - 2026-12-21
 
 **Added**
